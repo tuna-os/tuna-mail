@@ -71,6 +71,9 @@ jobs:
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
+      - name: Test the touchpoint check
+        run: tools/tunamail/test-check-touchpoints.sh
+
       - name: Check the touchpoints
         id: touchpoints
         if: steps.merge.outputs.changed == 'true'
