@@ -33,7 +33,7 @@ internal object TutaMime {
     private const val BASE64_LINE_LENGTH = 76
     private val THREADING_HEADERS = listOf("In-Reply-To", "References")
     private val CONTROL_CHARACTERS = Regex("\\p{Cntrl}+")
-    private val HEADER_VALUE_BREAKS = Regex("\r\n(?=[ \t])|\\p{Cntrl}+")
+    private val HEADER_VALUE_BREAKS = Regex("(\r\n)(?=[ \t]+[^ \t\\p{Cntrl}])|\\p{Cntrl}+")
 
     /** The complete message. */
     fun fullMessage(message: Message): MimeMessage {
@@ -95,10 +95,12 @@ internal object TutaMime {
 
     /**
      * Every value written by [appendHeader] stays one header: a line break or other control character in it, as a
-     * sender can put there, becomes a space. A fold (`CRLF` and a space or tab) written on purpose stays.
+     * sender can put there, becomes a space. A fold (`CRLF`, then spaces or tabs, then text) written on purpose
+     * stays. The fold is the first group of the pattern: a `CRLF` with no blank and text after it is a run of control
+     * characters like any other, and the matched text alone does not tell the two apart.
      */
-    private fun String.asHeaderValue(): String = HEADER_VALUE_BREAKS.replace(this) { match ->
-        if (match.value == CRLF) CRLF else " "
+    internal fun String.asHeaderValue(): String = HEADER_VALUE_BREAKS.replace(this) { match ->
+        if (match.groups[1] != null) CRLF else " "
     }
 
     private fun StringBuilder.appendAddressHeader(name: String, addresses: List<TutaAddress>) {
