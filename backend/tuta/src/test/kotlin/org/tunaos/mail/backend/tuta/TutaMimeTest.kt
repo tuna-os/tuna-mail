@@ -5,6 +5,7 @@ import assertk.assertions.containsExactly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import com.fsck.k9.mail.Message.RecipientType
 import com.fsck.k9.mail.Multipart
 import com.fsck.k9.mail.internet.BinaryTempFileBody
@@ -222,6 +223,37 @@ class TutaMimeTest {
 
     private fun Message.withAttachment(index: Int, change: (Attachment) -> Attachment) =
         copy(attachments = attachments.mapIndexed { i, a -> if (i == index) change(a) else a })
+
+    @Test
+    fun `the header guard keeps a fold and turns every other line break into a space`() {
+        with(TutaMime) {
+            assertThat("a,\r\n b".asHeaderValue()).isEqualTo("a,\r\n b")
+            assertThat("x\r\nX-Injected: 1".asHeaderValue()).isEqualTo("x X-Injected: 1")
+            assertThat("x\r\n".asHeaderValue()).isEqualTo("x ")
+            assertThat("x\r\n \r\n".asHeaderValue()).isEqualTo("x   ")
+        }
+    }
+
+    @Test
+    fun `the header guard leaves no line break that starts a header or ends the header block`() {
+        // Every value of up to five of these pieces. No caller hands the guard a line break today, and the guard
+        // must not depend on that.
+        val pieces = listOf("\r\n", "\r", "\n", " ", "\t", "x", "X-Injected: 1")
+        val values = generateSequence(listOf("")) { shorter -> shorter.flatMap { value -> pieces.map { value + it } } }
+            .take(6)
+            .flatten()
+
+        for (value in values) {
+            val name = value.replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t")
+            // The header's own CRLF ends the text, so the last element is empty and is left out.
+            val lines = with(TutaMime) { "Subject: ${value.asHeaderValue()}\r\n" }.split("\r\n").dropLast(1)
+
+            assertThat(lines.none { '\r' in it || '\n' in it }, "$name: no lone CR or LF").isTrue()
+            // A line after the first is a fold: it starts with a blank and has text, so it is not a header of its
+            // own and not the empty line that ends the header block.
+            assertThat(lines.drop(1).all { it.isNotBlank() && it[0] in " \t" }, "$name: folds only").isTrue()
+        }
+    }
 
     @Test
     fun `an envelope has the headers and no body`() {
