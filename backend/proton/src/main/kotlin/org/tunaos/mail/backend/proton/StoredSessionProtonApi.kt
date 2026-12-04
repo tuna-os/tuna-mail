@@ -91,6 +91,11 @@ class StoredSessionProtonApi(
     override suspend fun createFolder(name: String, parent: String?): ProtonFolder =
         call { it.createFolder(name, parent) }
 
+    override suspend fun renameFolder(id: String, name: String): ProtonFolder =
+        call { it.renameFolder(id, name) }
+
+    override suspend fun deleteFolder(id: String) = call { it.deleteFolder(id) }
+
     override suspend fun search(query: ProtonSearchQuery, limit: Int, cursor: String?): ProtonSearchResult =
         call { it.search(query, limit, cursor) }
 }
