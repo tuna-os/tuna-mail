@@ -15,7 +15,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome
+import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreator
+import net.thunderbird.backend.api.folder.RemoteFolderDeleter
+import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.backend.api.search.SearchStep
 import net.thunderbird.backend.api.search.SteppedSearch
 import net.thunderbird.components.core.outcome.Outcome
@@ -27,7 +30,8 @@ import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
  * A Tuta account, through the Tuta SDK ([TutaApi]): folders are Tuta's folder tree, a message's server id is its
  * Tuta mail id, mail is read decrypted and rebuilt as MIME ([TutaMime]), and sending and drafts go through Tuta's
  * own operations ([TutaOutgoing]). Push follows Tuta's event bus ([TutaPusher]). It creates its own folders
- * ([RemoteFolderCreator]), and its server search is a scan in steps ([SteppedSearch], [TutaSearch]).
+ * ([RemoteFolderCreator]), renames and deletes them ([RemoteFolderRenamer], [RemoteFolderDeleter]), and its
+ * server search is a scan in steps ([SteppedSearch], [TutaSearch]).
  */
 @Suppress("TooManyFunctions")
 class TutaBackend(
@@ -36,7 +40,7 @@ class TutaBackend(
     sessions: TutaSessionSource,
     notices: TutaNotices = TutaNotices {},
     passwords: TutaRecipientPasswords = TutaRecipientPasswords(),
-) : Backend, RemoteFolderCreator, SteppedSearch {
+) : Backend, RemoteFolderCreator, RemoteFolderRenamer, RemoteFolderDeleter, SteppedSearch {
     private val connection = TutaConnection(api, sessions)
     private val folders = TutaFolders(backendStorage, connection)
     private val labels = TutaLabels(backendStorage, connection, notices)
@@ -63,6 +67,17 @@ class TutaBackend(
         folderType: FolderType,
     ): Outcome<RemoteFolderCreationOutcome.Success, RemoteFolderCreationOutcome.Error> =
         withContext(Dispatchers.IO) { folders.create(folderServerId.serverId, mustCreate) }
+
+    override suspend fun rename(
+        folderServerId: String,
+        newName: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
+        withContext(Dispatchers.IO) { folders.rename(folderServerId, newName) }
+
+    override suspend fun delete(
+        folderServerId: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
+        withContext(Dispatchers.IO) { folders.delete(folderServerId) }
 
     override fun sync(folderServerId: String, syncConfig: SyncConfig, listener: SyncListener) {
         tutaSync.sync(folderServerId, syncConfig, listener)

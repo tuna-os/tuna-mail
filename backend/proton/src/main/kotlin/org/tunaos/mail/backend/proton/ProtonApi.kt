@@ -50,6 +50,12 @@ interface ProtonApi {
     /** Creates a user folder (not a label) under [parent], or at the top level. */
     suspend fun createFolder(name: String, parent: String?): ProtonFolder
 
+    /** Renames the user folder or label [id], keeping its parent. */
+    suspend fun renameFolder(id: String, name: String): ProtonFolder
+
+    /** Deletes the user folder or label [id]; its mail stays in All Mail. */
+    suspend fun deleteFolder(id: String)
+
     /** One page of a metadata search; go on with the result's cursor while it has one. */
     suspend fun search(query: ProtonSearchQuery, limit: Int, cursor: String?): ProtonSearchResult
 
@@ -90,6 +96,10 @@ class SdkProtonApi(private val account: ProtonAccount) : ProtonApi {
 
     override suspend fun createFolder(name: String, parent: String?): ProtonFolder =
         account.createFolder(name, ProtonFolderKind.FOLDER, parent)
+
+    override suspend fun renameFolder(id: String, name: String): ProtonFolder = account.renameFolder(id, name)
+
+    override suspend fun deleteFolder(id: String) = account.deleteFolder(id)
 
     override suspend fun search(query: ProtonSearchQuery, limit: Int, cursor: String?): ProtonSearchResult =
         account.search(query, limit, cursor)

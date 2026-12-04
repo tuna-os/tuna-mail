@@ -4,6 +4,7 @@ import com.fsck.k9.backend.api.BackendStorage
 import com.fsck.k9.backend.api.FolderInfo
 import com.fsck.k9.backend.api.updateFolders
 import com.fsck.k9.mail.FolderType
+import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome.Error
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome.Success
 import net.thunderbird.components.core.outcome.Outcome
@@ -76,6 +77,59 @@ internal class ProtonFolderList(
                 Outcome.success(Success.Created)
             }
         }
+    }
+
+    /**
+     * Renames the user folder or label [folderServerId] to the single name [newName] and mirrors the list (its
+     * subfolders keep their ids and take the new path).
+     */
+    suspend fun rename(
+        folderServerId: String,
+        newName: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = change("rename") {
+        if (newName.isBlank() || FOLDER_PATH_DELIMITER in newName) {
+            return@change Outcome.failure(RemoteFolderChangeOutcome.Error.Rejected("Not a folder name: $newName"))
+        }
+        checkUserFolder(folderServerId)?.let { return@change Outcome.failure(it) }
+        protonSuspendCall { api.renameFolder(folderServerId, newName) }
+        refreshAfterChange()
+    }
+
+    /** Deletes the user folder or label [folderServerId] (its mail stays in All Mail) and mirrors the list. */
+    suspend fun delete(
+        folderServerId: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = change("delete") {
+        checkUserFolder(folderServerId)?.let { return@change Outcome.failure(it) }
+        protonSuspendCall { api.deleteFolder(folderServerId) }
+        refreshAfterChange()
+    }
+
+    private suspend fun change(
+        what: String,
+        block: suspend () -> Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error>,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = try {
+        block()
+    } catch (e: MessagingException) {
+        Log.w(TAG, e, "Could not $what a Proton folder")
+        Outcome.failure(RemoteFolderChangeOutcome.Error.Failed(e.message ?: "Proton refused to $what the folder"))
+    }
+
+    /** Null when [folderServerId] is a user folder or label; else why it cannot be changed. */
+    private suspend fun checkUserFolder(folderServerId: String): RemoteFolderChangeOutcome.Error? {
+        val folder = protonSuspendCall { api.sync(limit = 1, folder = ProtonFolderIds.INBOX).folders }
+            .firstOrNull { it.id == folderServerId }
+        return when {
+            folder == null -> RemoteFolderChangeOutcome.Error.NotFound
+            folder.kind == ProtonFolderKind.SYSTEM ->
+                RemoteFolderChangeOutcome.Error.Rejected("A system folder stays as it is")
+            else -> null
+        }
+    }
+
+    private suspend fun refreshAfterChange():
+        Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> {
+        mirror(protonSuspendCall { api.sync(limit = 1, folder = ProtonFolderIds.INBOX).folders })
+        return Outcome.success(RemoteFolderChangeOutcome.Success.Done)
     }
 
     /** The folders that are user labels, as of the last refresh. */

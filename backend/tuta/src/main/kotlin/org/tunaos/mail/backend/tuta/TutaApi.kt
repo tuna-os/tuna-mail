@@ -3,6 +3,7 @@ package org.tunaos.mail.backend.tuta
 import kotlinx.coroutines.flow.Flow
 import org.tunaos.tuta.ContactPassword
 import org.tunaos.tuta.DraftRequest
+import org.tunaos.tuta.FolderDeletion
 import org.tunaos.tuta.IdOutcome
 import org.tunaos.tuta.Label
 import org.tunaos.tuta.Message
@@ -62,6 +63,12 @@ interface TutaApi {
     /** Creates a folder under [parent] (a folder id), or at the top level; returns its id. */
     suspend fun createFolder(session: TutaSession, name: String, parent: String?): String
 
+    /** Renames the custom folder [id] to [name], keeping its parent. */
+    suspend fun renameFolder(session: TutaSession, id: String, name: String)
+
+    /** Deletes the custom folder [id] as Tuta's own apps do. */
+    suspend fun deleteFolder(session: TutaSession, id: String): FolderDeletion
+
     suspend fun revoke(session: TutaSession)
 
     /** Gives up a sign-in still waiting for its second factor, so Tuta closes the session it opened for it. */
@@ -118,6 +125,11 @@ class SdkTutaApi(private val client: TutaClient) : TutaApi {
 
     override suspend fun createFolder(session: TutaSession, name: String, parent: String?) =
         client.createFolder(session, name, parent)
+
+    override suspend fun renameFolder(session: TutaSession, id: String, name: String) =
+        client.renameFolder(session, id, name)
+
+    override suspend fun deleteFolder(session: TutaSession, id: String) = client.deleteFolder(session, id)
 
     override suspend fun revoke(session: TutaSession) = client.revoke(session)
 

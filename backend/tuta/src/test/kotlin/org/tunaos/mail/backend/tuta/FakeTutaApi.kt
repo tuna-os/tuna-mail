@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.consumeAsFlow
 import org.tunaos.tuta.ContactPassword
 import org.tunaos.tuta.DraftRequest
 import org.tunaos.tuta.Folder
+import org.tunaos.tuta.FolderDeletion
 import org.tunaos.tuta.FolderRole
 import org.tunaos.tuta.IdOutcome
 import org.tunaos.tuta.Label
@@ -168,6 +169,23 @@ class FakeTutaApi(
         val id = "folder-${folders.size + 1}"
         folders = folders + Folder(id = id, role = FolderRole.OTHER, label = name, parent = parent)
         return id
+    }
+
+    override suspend fun renameFolder(session: TutaSession, id: String, name: String) {
+        failIfAsked()
+        folders = folders.map { if (it.id == id) it.copy(label = name) else it }
+    }
+
+    /** Deletes the folder with the folders below it, as Tuta does. */
+    override suspend fun deleteFolder(session: TutaSession, id: String): FolderDeletion {
+        failIfAsked()
+        val gone = mutableSetOf(id)
+        do {
+            val before = gone.size
+            gone += folders.filter { it.parent in gone }.map { it.id }
+        } while (gone.size > before)
+        folders = folders.filter { it.id !in gone }
+        return FolderDeletion.DELETED
     }
 
     override suspend fun revoke(session: TutaSession) {
