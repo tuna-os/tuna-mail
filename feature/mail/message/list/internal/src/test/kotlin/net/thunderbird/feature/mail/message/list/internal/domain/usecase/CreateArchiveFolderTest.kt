@@ -24,7 +24,9 @@ import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.feature.account.AccountId
 import net.thunderbird.feature.account.AccountIdFactory
 import net.thunderbird.feature.mail.folder.FolderType
+import net.thunderbird.feature.mail.folder.api.RemoteFolder
 import net.thunderbird.feature.mail.folder.api.SpecialFolderSelection
+import net.thunderbird.feature.mail.folder.api.data.repository.RemoteFolderQueryRepository
 import net.thunderbird.feature.mail.message.list.domain.CreateArchiveFolderOutcome
 import net.thunderbird.feature.mail.message.list.internal.fakes.FakeBackendFolderUpdater
 import net.thunderbird.feature.mail.message.list.internal.fakes.FakeBackendStorageFactory
@@ -324,6 +326,35 @@ class CreateArchiveFolderTest {
         }
     }
 
+    @Test
+    fun `invoke should select the folder that replaced the placeholder when the provider refreshes by server id`() =
+        runTest {
+            // Arrange
+            val accountUuid = Uuid.random().toHexString()
+            val specialFolderUpdaterFactory = FakeSpecialFolderUpdaterFactory()
+            val testSubject = createTestSubject(
+                accountManager = FakeLegacyAccountManager(createAccountList(accountUuid)),
+                backendStorageFactory = FakeBackendStorageFactory(FakeBackendFolderUpdater()),
+                remoteFolderCreatorOutcome = Outcome.success(RemoteFolderCreationOutcome.Success.Created),
+                specialFolderUpdaterFactory = specialFolderUpdaterFactory,
+                // The placeholder (id of the fake updater) is gone; the real folder has another id
+                remoteFolders = listOf(
+                    RemoteFolder(id = 777L, serverId = "tuta-folder-id", name = "TheFolder", type = FolderType.REGULAR),
+                ),
+            )
+
+            // Act
+            testSubject(AccountIdFactory.of(accountUuid), "TheFolder").test {
+                skipItems(count = 4)
+                awaitComplete()
+            }
+
+            // Assert
+            assertThat(specialFolderUpdaterFactory.specialFolderUpdater.setSpecialFolderCalls)
+                .transform { calls -> calls.map { it.folderId } }
+                .containsExactly(777L)
+        }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun createTestSubject(
         accounts: List<LegacyAccount> = emptyList(),
@@ -337,12 +368,16 @@ class CreateArchiveFolderTest {
             outcome = remoteFolderCreatorOutcome,
         ),
         specialFolderUpdaterFactory: FakeSpecialFolderUpdaterFactory = FakeSpecialFolderUpdaterFactory(),
+        remoteFolders: List<RemoteFolder> = emptyList(),
     ): CreateArchiveFolder =
         CreateArchiveFolder(
             accountManager = accountManager,
             backendStorageFactory = backendStorageFactory,
             remoteFolderCreatorFactory = remoteFolderCreatorFactory,
             specialFolderUpdaterFactory = specialFolderUpdaterFactory,
+            remoteFolderQueryRepository = object : RemoteFolderQueryRepository {
+                override suspend fun getAllByAccountId(accountId: AccountId) = Outcome.success(remoteFolders)
+            },
             ioDispatcher = UnconfinedTestDispatcher(),
         )
 
