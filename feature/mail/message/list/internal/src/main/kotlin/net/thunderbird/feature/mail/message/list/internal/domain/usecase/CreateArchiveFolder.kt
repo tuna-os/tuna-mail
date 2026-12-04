@@ -18,8 +18,10 @@ import net.thunderbird.core.android.account.LegacyAccountManager
 import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.feature.account.AccountId
 import net.thunderbird.feature.mail.folder.FolderType
+import net.thunderbird.feature.mail.folder.api.RemoteFolder
 import net.thunderbird.feature.mail.folder.api.SpecialFolderSelection
 import net.thunderbird.feature.mail.folder.api.SpecialFolderUpdater
+import net.thunderbird.feature.mail.folder.api.data.repository.RemoteFolderQueryRepository
 import net.thunderbird.feature.mail.message.list.domain.CreateArchiveFolderOutcome
 import net.thunderbird.feature.mail.message.list.domain.DomainContract
 import com.fsck.k9.mail.FolderType as LegacyFolderType
@@ -29,6 +31,7 @@ internal class CreateArchiveFolder(
     private val backendStorageFactory: BackendStorageFactory,
     private val remoteFolderCreatorFactory: RemoteFolderCreator.Factory,
     private val specialFolderUpdaterFactory: SpecialFolderUpdater.Factory,
+    private val remoteFolderQueryRepository: RemoteFolderQueryRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : DomainContract.UseCase.CreateArchiveFolder {
     override fun invoke(
@@ -87,6 +90,7 @@ internal class CreateArchiveFolder(
 
                     is Outcome.Success<RemoteFolderCreationOutcome.Success> -> handleRemoteFolderCreationSuccess(
                         localFolderId = folderId,
+                        folderName = folderName,
                         accountId = accountId,
                         emit = ::emit,
                     )
@@ -99,6 +103,7 @@ internal class CreateArchiveFolder(
 
     private suspend fun handleRemoteFolderCreationSuccess(
         localFolderId: Long,
+        folderName: String,
         accountId: AccountId,
         emit: suspend (Outcome<CreateArchiveFolderOutcome.Success, CreateArchiveFolderOutcome.Error>) -> Unit,
     ) {
@@ -107,12 +112,29 @@ internal class CreateArchiveFolder(
         withContext(ioDispatcher) {
             specialFolderUpdater.setSpecialFolder(
                 type = FolderType.ARCHIVE,
-                folderId = localFolderId,
+                folderId = findFolderId(accountId, localFolderId, folderName),
                 selection = SpecialFolderSelection.MANUAL,
             )
             // The special folder updater saves the account; saving the copy read earlier would undo that
             specialFolderUpdater.updateSpecialFolders()
         }
         emit(Outcome.success(CreateArchiveFolderOutcome.Success.Created))
+    }
+
+    /**
+     * Providers that key folders by server id (Tuta, Proton) replace the name-keyed local placeholder with the real
+     * folder when they refresh the folder list, so the placeholder id would leave the account without an Archive
+     * folder. When the remote folder already exists it is a different row than the placeholder, so prefer a folder
+     * carrying the requested name other than the placeholder, then the placeholder, then any folder with the name.
+     */
+    private suspend fun findFolderId(accountId: AccountId, localFolderId: Long, folderName: String): Long {
+        val folders = when (val outcome = remoteFolderQueryRepository.getAllByAccountId(accountId)) {
+            is Outcome.Success<List<RemoteFolder>> -> outcome.data
+            is Outcome.Failure<*> -> return localFolderId
+        }
+        return folders.firstOrNull { it.name == folderName && it.id != localFolderId }?.id
+            ?: folders.firstOrNull { it.id == localFolderId }?.id
+            ?: folders.firstOrNull { it.name == folderName }?.id
+            ?: localFolderId
     }
 }
