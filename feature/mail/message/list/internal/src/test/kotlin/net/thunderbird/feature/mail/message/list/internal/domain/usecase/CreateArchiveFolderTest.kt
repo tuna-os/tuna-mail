@@ -355,6 +355,36 @@ class CreateArchiveFolderTest {
                 .containsExactly(777L)
         }
 
+    @Test
+    fun `invoke should select the existing remote folder over the placeholder when both are present`() =
+        runTest {
+            // Arrange
+            val accountUuid = Uuid.random().toHexString()
+            val specialFolderUpdaterFactory = FakeSpecialFolderUpdaterFactory()
+            val testSubject = createTestSubject(
+                accountManager = FakeLegacyAccountManager(createAccountList(accountUuid)),
+                backendStorageFactory = FakeBackendStorageFactory(FakeBackendFolderUpdater()),
+                remoteFolderCreatorOutcome = Outcome.success(RemoteFolderCreationOutcome.Success.Created),
+                specialFolderUpdaterFactory = specialFolderUpdaterFactory,
+                // The placeholder (id 1 from the fake updater) still exists next to the already existing remote folder
+                remoteFolders = listOf(
+                    RemoteFolder(id = 1L, serverId = "TheFolder", name = "TheFolder", type = FolderType.REGULAR),
+                    RemoteFolder(id = 777L, serverId = "tuta-folder-id", name = "TheFolder", type = FolderType.REGULAR),
+                ),
+            )
+
+            // Act
+            testSubject(AccountIdFactory.of(accountUuid), "TheFolder").test {
+                skipItems(count = 4)
+                awaitComplete()
+            }
+
+            // Assert
+            assertThat(specialFolderUpdaterFactory.specialFolderUpdater.setSpecialFolderCalls)
+                .transform { calls -> calls.map { it.folderId } }
+                .containsExactly(777L)
+        }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun createTestSubject(
         accounts: List<LegacyAccount> = emptyList(),
