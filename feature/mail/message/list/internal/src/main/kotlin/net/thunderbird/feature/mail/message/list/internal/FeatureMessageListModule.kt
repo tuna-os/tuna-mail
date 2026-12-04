@@ -31,6 +31,7 @@ val featureMessageListModule = module {
             backendStorageFactory = get(),
             specialFolderUpdaterFactory = get(),
             remoteFolderCreatorFactory = get(),
+            remoteFolderQueryRepository = get(),
         )
     }
     factory<DomainContract.UseCase.SetArchiveFolder> {
