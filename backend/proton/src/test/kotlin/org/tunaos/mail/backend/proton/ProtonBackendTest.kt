@@ -4,6 +4,7 @@ import app.k9mail.backend.testing.InMemoryBackendFolder
 import app.k9mail.backend.testing.InMemoryBackendStorage
 import assertk.assertFailure
 import assertk.assertThat
+import assertk.assertions.contains
 import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.containsOnly
@@ -28,6 +29,7 @@ import java.util.EnumSet
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
+import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome
 import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.components.core.outcome.Outcome
@@ -138,6 +140,88 @@ class ProtonBackendTest {
         assertThat(underLabel).isInstanceOf<Outcome.Failure<RemoteFolderCreationOutcome.Error>>()
         assertThat(refused).isInstanceOf<Outcome.Failure<RemoteFolderCreationOutcome.Error>>()
         assertThat(api.folders.size).isEqualTo(FakeProtonApi.SYSTEM_FOLDERS.size + 1)
+    }
+
+    @Test
+    fun `rename changes the folder name and the paths below it, keeping ids`() = runTest {
+        api.folders = FakeProtonApi.SYSTEM_FOLDERS + listOf(
+            ProtonFolder(id = "work", label = "Work", kind = ProtonFolderKind.FOLDER),
+            ProtonFolder(id = "clients", label = "Clients", parent = "work", kind = ProtonFolderKind.FOLDER),
+        )
+        backend.refreshFolderList()
+
+        val outcome = backend.rename("work", "Office")
+
+        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
+        assertThat(storage.getFolder("work").name).isEqualTo("Office")
+        assertThat(storage.getFolder("clients").name).isEqualTo("Office/Clients")
+        assertThat(api.folders.first { it.id == "clients" }.parent).isEqualTo("work")
+    }
+
+    @Test
+    fun `rename refuses a system folder, an unknown id, and a name that is a path`() = runTest {
+        api.folders = FakeProtonApi.SYSTEM_FOLDERS +
+            ProtonFolder(id = "work", label = "Work", kind = ProtonFolderKind.FOLDER)
+
+        val system = backend.rename(INBOX, "Mail")
+        val unknown = backend.rename("nope", "Mail")
+        val path = backend.rename("work", "A/B")
+
+        assertThat(system).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+            .prop(Outcome.Failure<RemoteFolderChangeOutcome.Error>::error)
+            .isInstanceOf<RemoteFolderChangeOutcome.Error.Rejected>()
+        assertThat(unknown).isEqualTo(Outcome.failure(RemoteFolderChangeOutcome.Error.NotFound))
+        assertThat(path).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+        assertThat(api.folders.first { it.id == "work" }.label).isEqualTo("Work")
+    }
+
+    @Test
+    fun `rename and delete report Proton refusing`() = runTest {
+        api.folders = FakeProtonApi.SYSTEM_FOLDERS +
+            ProtonFolder(id = "work", label = "Work", kind = ProtonFolderKind.FOLDER)
+        val refusing = ProtonBackend(storage, object : ProtonApi by api {
+            override suspend fun renameFolder(id: String, name: String): ProtonFolder =
+                throw protonError("folder_failed")
+
+            override suspend fun deleteFolder(id: String) = throw protonError("folder_failed")
+        })
+
+        val renamed = refusing.rename("work", "Office")
+        val deleted = refusing.delete("work")
+
+        assertThat(renamed).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+            .prop(Outcome.Failure<RemoteFolderChangeOutcome.Error>::error)
+            .isInstanceOf<RemoteFolderChangeOutcome.Error.Failed>()
+        assertThat(deleted).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+        assertThat(api.folders.any { it.id == "work" }).isTrue()
+    }
+
+    @Test
+    fun `delete removes the folder and the folders below it from the store`() = runTest {
+        api.folders = FakeProtonApi.SYSTEM_FOLDERS + listOf(
+            ProtonFolder(id = "work", label = "Work", kind = ProtonFolderKind.FOLDER),
+            ProtonFolder(id = "clients", label = "Clients", parent = "work", kind = ProtonFolderKind.FOLDER),
+        )
+        backend.refreshFolderList()
+
+        val outcome = backend.delete("work")
+
+        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
+        assertThat(storage.folders.keys).doesNotContain("work")
+        assertThat(storage.folders.keys).doesNotContain("clients")
+        assertThat(storage.folders.keys).contains(INBOX)
+    }
+
+    @Test
+    fun `delete refuses a system folder and an unknown id`() = runTest {
+        api.folders = FakeProtonApi.SYSTEM_FOLDERS
+
+        val system = backend.delete(INBOX)
+        val unknown = backend.delete("nope")
+
+        assertThat(system).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+        assertThat(unknown).isEqualTo(Outcome.failure(RemoteFolderChangeOutcome.Error.NotFound))
+        assertThat(api.folders).isEqualTo(FakeProtonApi.SYSTEM_FOLDERS)
     }
 
     @Test

@@ -13,8 +13,11 @@ import com.fsck.k9.mail.Part
 import com.fsck.k9.mail.folders.FolderServerId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreator
+import net.thunderbird.backend.api.folder.RemoteFolderDeleter
+import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.backend.api.search.SearchStep
 import net.thunderbird.backend.api.search.SteppedSearch
 import net.thunderbird.components.core.outcome.Outcome
@@ -39,7 +42,8 @@ private const val TAG = "ProtonBackend"
  * to Sent returns no id, and the next sync of Sent brings the server's copy. Drafts are saved to
  * Proton's Drafts, encrypted.
  *
- * It creates its own folders ([RemoteFolderCreator]), always as user folders. Its server search follows Proton's
+ * It creates its own folders ([RemoteFolderCreator]), always as user folders, and renames and deletes them
+ * ([RemoteFolderRenamer], [RemoteFolderDeleter]). Its server search follows Proton's
  * metadata search in steps ([SteppedSearch], [ProtonSearch]).
  */
 @Suppress("TooManyFunctions")
@@ -47,7 +51,7 @@ class ProtonBackend(
     private val backendStorage: BackendStorage,
     private val api: ProtonApi,
     private val pollConditions: ProtonPollConditions = ProtonPollConditions.AlwaysActive,
-) : Backend, RemoteFolderCreator, SteppedSearch {
+) : Backend, RemoteFolderCreator, RemoteFolderRenamer, RemoteFolderDeleter, SteppedSearch {
     private val folderList = ProtonFolderList(backendStorage, api)
     private val messageSync = ProtonMessageSync(backendStorage, api)
     private val serverSearch = ProtonSearch(api)
@@ -73,6 +77,17 @@ class ProtonBackend(
         folderType: FolderType,
     ): Outcome<RemoteFolderCreationOutcome.Success, RemoteFolderCreationOutcome.Error> =
         withContext(Dispatchers.IO) { folderList.create(folderServerId.serverId, mustCreate) }
+
+    override suspend fun rename(
+        folderServerId: String,
+        newName: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
+        withContext(Dispatchers.IO) { folderList.rename(folderServerId, newName) }
+
+    override suspend fun delete(
+        folderServerId: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
+        withContext(Dispatchers.IO) { folderList.delete(folderServerId) }
 
     override fun sync(folderServerId: String, syncConfig: SyncConfig, listener: SyncListener) {
         messageSync.sync(folderServerId, syncConfig, listener)
