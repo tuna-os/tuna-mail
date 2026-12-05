@@ -9,6 +9,10 @@ name: Tuna Mail - Release
 # tunamail-v* tag publishes as a push would (to redo a failed release), anything else is a
 # dry run whose APKs are only uploaded as workflow artifacts.
 #
+# The release key signs commits on main only: the job stops before any code of the checked-out
+# tree runs when the commit is not on main. The job runs in the tunamail-release environment,
+# so the key can be kept as environment secrets behind that environment's protection rules.
+#
 # The key comes from two Actions secrets: TUNAMAIL_KEYSTORE_BASE64 (the PKCS12 keystore,
 # base64) and TUNAMAIL_KEYSTORE_PASSWORD (its store and key password); the alias is tunamail.
 # The keystore is written under $RUNNER_TEMP for the build and deleted afterwards, and the
@@ -21,8 +25,6 @@ name: Tuna Mail - Release
 
 on:
   push:
-    branches:
-      - feat/tunamail-release
     tags:
       - 'tunamail-v*'
   workflow_dispatch:
@@ -46,8 +48,8 @@ jobs:
     if: github.repository == 'tuna-os/tuna-mail'
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    environment: tunamail-release
     env:
-      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       REF: ${{ inputs.ref || github.ref }}
       # The release key's certificate (docs/tunamail/oauth.md, "Release key").
@@ -61,8 +63,28 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      # Before anything from the checked-out tree runs: its local actions and its Gradle build
+      # are code, and they run next to the release key.
+      - name: Refuse a commit that is not on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          status=$(gh api "repos/$GH_REPO/compare/main...$sha" --jq .status)
+          case "$status" in
+            identical | behind)
+              echo "$sha is on main."
+              ;;
+            *)
+              echo "::error::$REF ($sha) is not on main (compared with main: ${status:-unknown}). The release key signs commits on main only."
+              exit 1
+              ;;
+          esac
+
       - name: Decide whether to publish
         id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           case "$REF" in
             refs/tags/tunamail-v*) tag=${REF#refs/tags/} ;;
@@ -85,6 +107,10 @@ jobs:
 
       - name: Setup Gradle environment
         uses: ./.github/actions/setup-gradle
+        with:
+          # As upstream's release builds do: the signed build takes nothing from a cache that another
+          # job wrote.
+          disable-cache: 'true'
 
       - name: Write the keystore and signing configuration
         env:
@@ -182,6 +208,7 @@ jobs:
       - name: Publish the GitHub release
         if: steps.target.outputs.tag != ''
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.target.outputs.tag }}
           VERSION: ${{ steps.apks.outputs.version }}
         run: |
