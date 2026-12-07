@@ -179,12 +179,15 @@ class ProtonBackendTest {
     fun `rename and delete report Proton refusing`() = runTest {
         api.folders = FakeProtonApi.SYSTEM_FOLDERS +
             ProtonFolder(id = "work", label = "Work", kind = ProtonFolderKind.FOLDER)
-        val refusing = ProtonBackend(storage, object : ProtonApi by api {
-            override suspend fun renameFolder(id: String, name: String): ProtonFolder =
-                throw protonError("folder_failed")
+        val refusing = ProtonBackend(
+            storage,
+            object : ProtonApi by api {
+                override suspend fun renameFolder(id: String, name: String): ProtonFolder =
+                    throw protonError("folder_failed")
 
-            override suspend fun deleteFolder(id: String) = throw protonError("folder_failed")
-        })
+                override suspend fun deleteFolder(id: String) = throw protonError("folder_failed")
+            },
+        )
 
         val renamed = refusing.rename("work", "Office")
         val deleted = refusing.delete("work")

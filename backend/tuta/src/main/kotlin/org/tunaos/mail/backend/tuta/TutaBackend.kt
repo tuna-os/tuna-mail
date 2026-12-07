@@ -14,8 +14,8 @@ import com.fsck.k9.mail.folders.FolderServerId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
+import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreator
 import net.thunderbird.backend.api.folder.RemoteFolderDeleter
 import net.thunderbird.backend.api.folder.RemoteFolderRenamer

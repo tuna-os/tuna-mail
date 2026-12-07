@@ -109,14 +109,18 @@ internal class TutaFolders(
             .firstOrNull { it.id == folderServerId }
         return when {
             folder == null -> RemoteFolderChangeOutcome.Error.NotFound
+
             folder.role != FolderRole.OTHER ->
                 RemoteFolderChangeOutcome.Error.Rejected("A system folder stays as it is")
+
             else -> null
         }
     }
 
-    private suspend fun refreshAfterChange():
-        Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> {
+    private suspend fun refreshAfterChange(): Outcome<
+        RemoteFolderChangeOutcome.Success,
+        RemoteFolderChangeOutcome.Error,
+        > {
         update(connection.suspendCall { sync(it, folder = null, limit = 1, offset = 0) }.folders)
         return Outcome.success(RemoteFolderChangeOutcome.Success.Done)
     }

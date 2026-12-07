@@ -154,10 +154,14 @@ class TutaBackendTest {
     @Test
     fun `rename reports Tuta refusing`() = runBlocking {
         backend.refreshFolderList()
-        val refusing = TutaBackend(storage, object : TutaApi by api {
-            override suspend fun renameFolder(session: TutaSession, id: String, name: String) =
-                throw TutaException.of("folder_failed")
-        }, sessions)
+        val refusing = TutaBackend(
+            storage,
+            object : TutaApi by api {
+                override suspend fun renameFolder(session: TutaSession, id: String, name: String) =
+                    throw TutaException.of("folder_failed")
+            },
+            sessions,
+        )
 
         val outcome = refusing.rename(WORK, "Office")
 

@@ -120,14 +120,18 @@ internal class ProtonFolderList(
             .firstOrNull { it.id == folderServerId }
         return when {
             folder == null -> RemoteFolderChangeOutcome.Error.NotFound
+
             folder.kind == ProtonFolderKind.SYSTEM ->
                 RemoteFolderChangeOutcome.Error.Rejected("A system folder stays as it is")
+
             else -> null
         }
     }
 
-    private suspend fun refreshAfterChange():
-        Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> {
+    private suspend fun refreshAfterChange(): Outcome<
+        RemoteFolderChangeOutcome.Success,
+        RemoteFolderChangeOutcome.Error,
+        > {
         mirror(protonSuspendCall { api.sync(limit = 1, folder = ProtonFolderIds.INBOX).folders })
         return Outcome.success(RemoteFolderChangeOutcome.Success.Done)
     }
