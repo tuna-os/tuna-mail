@@ -27,6 +27,7 @@ import com.fsck.k9.mail.internet.BinaryTempFileBody
 import com.fsck.k9.mail.internet.MimeMessage
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome
 import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.components.core.outcome.Outcome
@@ -116,6 +117,82 @@ class TutaBackendTest {
 
         assertThat(existing).isEqualTo(Outcome.success(RemoteFolderCreationOutcome.Success.AlreadyExists))
         assertThat(required).isEqualTo(Outcome.failure(RemoteFolderCreationOutcome.Error.AlreadyExists))
+        assertThat(api.folders.size).isEqualTo(5)
+    }
+
+    @Test
+    fun `rename changes the folder name and the paths below it, keeping ids`() = runBlocking {
+        backend.refreshFolderList()
+
+        val outcome = backend.rename(WORK, "Office")
+
+        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
+        assertThat(storage.getFolder(WORK).name).isEqualTo("Office")
+        assertThat(storage.getFolder(PROJECTS).name).isEqualTo("Office/Projects")
+        assertThat(api.folders.first { it.id == PROJECTS }.parent).isEqualTo(WORK)
+    }
+
+    @Test
+    fun `rename refuses a system folder, an unknown id, and a name that is a path`() = runBlocking {
+        backend.refreshFolderList()
+
+        val system = backend.rename(INBOX, "Mail")
+        val unknown = backend.rename("nope", "Mail")
+        val path = backend.rename(WORK, "A/B")
+        val blank = backend.rename(WORK, " ")
+
+        assertThat(system).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+            .prop(Outcome.Failure<RemoteFolderChangeOutcome.Error>::error)
+            .isInstanceOf<RemoteFolderChangeOutcome.Error.Rejected>()
+        assertThat(unknown).isEqualTo(Outcome.failure(RemoteFolderChangeOutcome.Error.NotFound))
+        assertThat(path).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+        assertThat(blank).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+        assertThat(api.folders.first { it.id == WORK }.label).isEqualTo("Work")
+        assertThat(storage.getFolder(INBOX).name).isEqualTo("Inbox")
+    }
+
+    @Test
+    fun `rename reports Tuta refusing`() = runBlocking {
+        backend.refreshFolderList()
+        val refusing = TutaBackend(
+            storage,
+            object : TutaApi by api {
+                override suspend fun renameFolder(session: TutaSession, id: String, name: String) =
+                    throw TutaException.of("folder_failed")
+            },
+            sessions,
+        )
+
+        val outcome = refusing.rename(WORK, "Office")
+
+        assertThat(outcome).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+            .prop(Outcome.Failure<RemoteFolderChangeOutcome.Error>::error)
+            .isInstanceOf<RemoteFolderChangeOutcome.Error.Failed>()
+        assertThat(storage.getFolder(WORK).name).isEqualTo("Work")
+    }
+
+    @Test
+    fun `delete removes the folder and the folders below it from the store`() = runBlocking {
+        backend.refreshFolderList()
+
+        val outcome = backend.delete(WORK)
+
+        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
+        assertThat(api.folders.map { it.id }).containsOnly(INBOX, DRAFTS, TRASH)
+        assertThat(storage.folders.keys).containsOnly(INBOX, DRAFTS, TRASH)
+    }
+
+    @Test
+    fun `delete refuses a system folder and an unknown id`() = runBlocking {
+        backend.refreshFolderList()
+
+        val system = backend.delete(TRASH)
+        val unknown = backend.delete("nope")
+
+        assertThat(system).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
+            .prop(Outcome.Failure<RemoteFolderChangeOutcome.Error>::error)
+            .isInstanceOf<RemoteFolderChangeOutcome.Error.Rejected>()
+        assertThat(unknown).isEqualTo(Outcome.failure(RemoteFolderChangeOutcome.Error.NotFound))
         assertThat(api.folders.size).isEqualTo(5)
     }
 

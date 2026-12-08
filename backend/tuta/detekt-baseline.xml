@@ -12,6 +12,7 @@
     <ID>TooManyFunctions:TutaApi.kt:SdkTutaApi : TutaApi</ID>
     <ID>TooManyFunctions:TutaApi.kt:TutaApi</ID>
     <ID>TooManyFunctions:TutaCommands.kt:TutaCommands</ID>
+    <ID>TooManyFunctions:TutaFolders.kt:TutaFolders</ID>
     <ID>TooManyFunctions:TutaMime.kt:TutaMime</ID>
   </CurrentIssues>
 </SmellBaseline>

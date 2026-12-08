@@ -4,6 +4,7 @@ import com.fsck.k9.backend.api.BackendStorage
 import com.fsck.k9.backend.api.FolderInfo
 import com.fsck.k9.backend.api.updateFolders
 import com.fsck.k9.mail.FolderType
+import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome.Error
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome.Success
 import net.thunderbird.components.core.outcome.Outcome
@@ -62,6 +63,66 @@ internal class TutaFolders(
                 Outcome.success(Success.Created)
             }
         }
+    }
+
+    /**
+     * Renames the custom folder [folderServerId] to the single name [newName], keeping its parent, and mirrors the
+     * tree (its subfolders keep their ids and take the new path).
+     */
+    suspend fun rename(
+        folderServerId: String,
+        newName: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = change("rename") {
+        if (newName.isBlank() || FOLDER_DEFAULT_PATH_DELIMITER in newName) {
+            return@change Outcome.failure(RemoteFolderChangeOutcome.Error.Rejected("Not a folder name: $newName"))
+        }
+        checkCustom(folderServerId)?.let { return@change Outcome.failure(it) }
+        connection.suspendCall { renameFolder(it, folderServerId, newName) }
+        refreshAfterChange()
+    }
+
+    /**
+     * Deletes the custom folder [folderServerId] as Tuta's apps do (Tuta trashes a folder that holds mail) and
+     * mirrors the tree.
+     */
+    suspend fun delete(
+        folderServerId: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = change("delete") {
+        checkCustom(folderServerId)?.let { return@change Outcome.failure(it) }
+        connection.suspendCall { deleteFolder(it, folderServerId) }
+        refreshAfterChange()
+    }
+
+    private suspend fun change(
+        what: String,
+        block: suspend () -> Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error>,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = try {
+        block()
+    } catch (e: MessagingException) {
+        Log.w(TAG, e, "Could not $what a Tuta folder")
+        Outcome.failure(RemoteFolderChangeOutcome.Error.Failed(e.message ?: "Tuta refused to $what the folder"))
+    }
+
+    /** Null when [folderServerId] is a custom folder; else why it cannot be changed. */
+    private suspend fun checkCustom(folderServerId: String): RemoteFolderChangeOutcome.Error? {
+        val folder = connection.suspendCall { sync(it, folder = null, limit = 1, offset = 0) }.folders
+            .firstOrNull { it.id == folderServerId }
+        return when {
+            folder == null -> RemoteFolderChangeOutcome.Error.NotFound
+
+            folder.role != FolderRole.OTHER ->
+                RemoteFolderChangeOutcome.Error.Rejected("A system folder stays as it is")
+
+            else -> null
+        }
+    }
+
+    private suspend fun refreshAfterChange(): Outcome<
+        RemoteFolderChangeOutcome.Success,
+        RemoteFolderChangeOutcome.Error,
+        > {
+        update(connection.suspendCall { sync(it, folder = null, limit = 1, offset = 0) }.folders)
+        return Outcome.success(RemoteFolderChangeOutcome.Success.Done)
     }
 
     /** Takes the tree a sync page carried, so later role lookups need no request. */

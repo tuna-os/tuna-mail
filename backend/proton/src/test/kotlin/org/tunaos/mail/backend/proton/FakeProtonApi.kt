@@ -148,6 +148,24 @@ class FakeProtonApi : ProtonApi {
         return folder
     }
 
+    override suspend fun renameFolder(id: String, name: String): ProtonFolder {
+        failure?.let { throw it }
+        val renamed = folders.first { it.id == id }.copy(label = name)
+        folders = folders.map { if (it.id == id) renamed else it }
+        return renamed
+    }
+
+    /** Deletes the folder with the folders below it. */
+    override suspend fun deleteFolder(id: String) {
+        failure?.let { throw it }
+        val gone = mutableSetOf(id)
+        do {
+            val before = gone.size
+            gone += folders.filter { it.parent in gone }.map { it.id }
+        } while (gone.size > before)
+        folders = folders.filter { it.id !in gone }
+    }
+
     override suspend fun search(query: ProtonSearchQuery, limit: Int, cursor: String?): ProtonSearchResult {
         failure?.let { throw it }
         searchCalls += query to cursor

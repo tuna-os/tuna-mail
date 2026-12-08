@@ -179,3 +179,11 @@ steps, moves, labels, deletes, send, drafts, the poll schedule, session handling
 (the sign-in state machine, the CAPTCHA page's messages, the sign-in screen's view model). `:legacy:core`'s
 `OwnBackendAccountImportExportTest` covers exporting and importing an account with a backend of its own, and
 `MessagingControllerTest` covers stepped server search. There are no live tests.
+
+## Renaming and deleting folders
+
+`TutaBackend` and `ProtonBackend` also implement `RemoteFolderRenamer` and `RemoteFolderDeleter`
+(`backend/api`), which rename or delete a folder by server id through the SDKs' public `renameFolder` and
+`deleteFolder`, then mirror the folder tree. Subfolders keep their ids and take the new path. System folders
+are refused, and a rename takes a single name, not a path. No screen calls them yet; the folder-management UI is
+a separate change.
