@@ -59,3 +59,13 @@ legacy/ui/legacy/src/main/java/com/fsck/k9/ui/messagelist/LegacyMessageListFragm
 legacy/ui/legacy/src/test/java/com/fsck/k9/ui/messagelist/MessageListAdapterTest.kt
 # - The new message list flags by database id, not by the server UID (#12).
 legacy/ui/legacy/src/main/java/com/fsck/k9/ui/messagelist/MessageListFragment.kt
+
+# - The archive folder created on a Tuta or Proton account is selected by the id of the real folder, not the
+#   name-keyed placeholder those providers replace when they refresh the folder list (#57). Drop these lines
+#   when the fix is upstream.
+feature/mail/message/list/internal/src/main/kotlin/net/thunderbird/feature/mail/message/list/internal/FeatureMessageListModule.kt
+feature/mail/message/list/internal/src/main/kotlin/net/thunderbird/feature/mail/message/list/internal/domain/usecase/CreateArchiveFolder.kt
+feature/mail/message/list/internal/src/test/kotlin/net/thunderbird/feature/mail/message/list/internal/domain/usecase/CreateArchiveFolderTest.kt
+
+# - Fixes the Download and Contributing anchor links in the about page (#58); upstream-shaped, drop when upstream has it.
+docs/about.md
