@@ -471,7 +471,7 @@ class MessageListAdapterTest : RobolectricTest() {
             contactsPictureLoader = contactsPictureLoader,
             listItemListener = listItemListener,
             appearance = { appearance },
-            themeProvider = FakeThemeProvider(),
+            themeProvider = FakeFeatureThemeProvider(),
             featureFlagProvider = FakeFeatureFlagProvider(useComposeRows),
             avatarMonogramCreator = mock(),
             contactRepository = mock(),
@@ -630,7 +630,7 @@ class MessageListAdapterTest : RobolectricTest() {
     private val MaterialTextView.textString: String
         get() = text.toString()
 
-    private class FakeThemeProvider : FeatureThemeProvider {
+    private class FakeFeatureThemeProvider : FeatureThemeProvider {
         @Composable
         override fun WithTheme(content: @Composable (() -> Unit)) {
             content()

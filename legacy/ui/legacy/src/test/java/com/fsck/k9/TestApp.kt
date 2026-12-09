@@ -1,7 +1,7 @@
 package com.fsck.k9
 
 import android.app.Application
-import app.k9mail.feature.telemetry.telemetryModule
+import app.k9mail.feature.telemetry.featureTelemetryDiModule
 import app.k9mail.legacy.di.DI
 import com.fsck.k9.contacts.ContactPictureLoader
 import net.thunderbird.core.android.account.AccountDefaultsProvider
@@ -19,7 +19,6 @@ import net.thunderbird.core.preference.storage.StoragePersister
 import net.thunderbird.feature.mail.message.reader.api.css.CssClassNameProvider
 import net.thunderbird.feature.mail.message.reader.api.css.CssStyleProvider
 import net.thunderbird.feature.mail.message.reader.api.css.CssVariableNameProvider
-import net.thunderbird.legacy.logging.Log
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.mockito.kotlin.mock
@@ -30,10 +29,10 @@ class TestApp : Application() {
 
         super.onCreate()
 
-        Log.logger = logger
         DI.start(
             application = this,
-            modules = legacyCoreModule + legacyCommonAppModules + legacyUiModules + telemetryModule + testModule,
+            modules = legacyCoreDiModule + legacyCommonDiModule +
+                legacyUiDiModule + featureTelemetryDiModule + testModule,
             allowOverride = true,
         )
 

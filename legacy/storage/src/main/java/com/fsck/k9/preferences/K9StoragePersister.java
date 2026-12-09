@@ -24,7 +24,7 @@ import net.thunderbird.core.preference.storage.StorageUpdater;
 
 public class K9StoragePersister implements StoragePersister {
     private static final String TAG = "K9StoragePersister";
-    private static final int DB_VERSION = 31;
+    private static final int DB_VERSION = 32;
     private static final String DB_NAME = "preferences_storage";
 
     private final Context context;
@@ -53,7 +53,7 @@ public class K9StoragePersister implements StoragePersister {
             if (db.getVersion() < 1) {
                 createStorageDatabase(db);
             } else {
-                StorageMigrations.upgradeDatabase(db, migrationHelper);
+                StorageMigrations.upgradeDatabase(db, migrationHelper, logger);
             }
 
             db.setVersion(DB_VERSION);
