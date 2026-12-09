@@ -183,13 +183,20 @@ environment, which the release job runs in.
 The release key signs commits on `main` only. Before any code of the checked-out tree runs, the
 workflow compares the commit it builds with `main` and stops if the commit is not on `main`. The
 `tunamail-release` environment accepts only the branch `main` and `tunamail-v*` tags, and it has a
-required reviewer: every run, dry runs included, waits in **Actions** until a reviewer approves it
+required reviewer: a run that publishes waits in **Actions** until a reviewer approves it
 (**Review deployments**). The job does not get the key until then.
+
+Only a run that publishes is in that environment. A dry run is in `tunamail-dry-run`, an environment
+with no secrets and no rules (GitHub creates it at the first dry run), and signs with a key it makes
+for that run and throws away. It exercises the same steps, and its APKs are signed by nothing an
+install trusts: they cannot update an installed release, and a release cannot update them. A dry
+run stops if it can read a keystore secret, because that means a copy is a repository secret.
 
 1. Set `versionName` (and raise `versionCode`) in `app-tunamail/build.gradle.kts` on `main`.
 2. Dry run: **Actions → Tuna Mail - Release → Run workflow** with `ref` set to `main` (or
-   `gh workflow run tunamail-release.yml -f ref=main`), then approve the run. It builds, signs and
-   checks the APKs and uploads them as a workflow artifact, and publishes nothing.
+   `gh workflow run tunamail-release.yml -f ref=main`). It needs no approval. It builds, signs with
+   the run's own key and checks the APKs, uploads them as the workflow artifact
+   `tuna-mail-<versionName>-dry-run`, and publishes nothing.
 3. Tag the same commit `tunamail-v<versionName>` and push the tag
    (`git tag tunamail-v0.1.0 && git push origin tunamail-v0.1.0`). The workflow builds the tag,
    waits for approval, refuses a tag that does not match the APK's `versionName`, and creates

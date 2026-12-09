@@ -10,15 +10,19 @@ name: Tuna Mail - Release
 # dry run whose APKs are only uploaded as workflow artifacts.
 #
 # The release key signs commits on main only: the job stops before any code of the checked-out
-# tree runs when the commit is not on main. The job runs in the tunamail-release environment,
-# so the key can be kept as environment secrets behind that environment's protection rules.
+# tree runs when the commit is not on main. Only a run that publishes sees the key. Such a run
+# is in the tunamail-release environment, which holds the key as environment secrets, asks for
+# a maintainer's approval and accepts main and tunamail-v* tags only. A dry run is in
+# tunamail-dry-run, an environment with no secrets and no rules, and signs with a key it makes
+# and throws away: the same steps are exercised, and its APKs are signed by nothing an install
+# trusts.
 #
-# The key comes from two Actions secrets: TUNAMAIL_KEYSTORE_BASE64 (the PKCS12 keystore,
-# base64) and TUNAMAIL_KEYSTORE_PASSWORD (its store and key password); the alias is tunamail.
-# The keystore is written under $RUNNER_TEMP for the build and deleted afterwards, and the
-# passwords go into ~/.gradle/gradle.properties for the build and are removed afterwards, never
-# on the command line. A build signed with any other certificate than RELEASE_CERT_SHA256 below
-# fails before anything is published.
+# The key comes from two secrets of that environment: TUNAMAIL_KEYSTORE_BASE64 (the PKCS12
+# keystore, base64) and TUNAMAIL_KEYSTORE_PASSWORD (its store and key password); the alias is
+# tunamail. The keystore is written under $RUNNER_TEMP for the build and deleted afterwards, and
+# the passwords go into ~/.gradle/gradle.properties for the build and are removed afterwards,
+# never on the command line. A build signed with any other certificate than RELEASE_CERT_SHA256
+# below fails before anything is published.
 #
 # The OAuth client ids (docs/tunamail/oauth.md) are optional: set TUNAMAIL_GOOGLE_CLIENT_ID and
 # TUNAMAIL_MICROSOFT_CLIENT_ID as Actions variables or secrets to build them in.
@@ -48,7 +52,9 @@ jobs:
     if: github.repository == 'tuna-os/tuna-mail'
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    environment: tunamail-release
+    # A ref named like a release tag is one or is refused ("Decide whether to publish"), so this
+    # is tunamail-release exactly for the runs that publish.
+    environment: ${{ (startsWith(inputs.ref || github.ref, 'refs/tags/tunamail-v') || startsWith(inputs.ref || github.ref, 'tunamail-v')) && 'tunamail-release' || 'tunamail-dry-run' }}
     env:
       GH_REPO: ${{ github.repository }}
       REF: ${{ inputs.ref || github.ref }}
@@ -91,15 +97,22 @@ jobs:
             tunamail-v*) tag=$REF ;;
             *) tag= ;;
           esac
-          # A dispatch naming a branch that happens to look like a tag stays a dry run.
-          if [ -n "$tag" ] && ! gh api "repos/$GH_REPO/git/ref/tags/$tag" --silent 2>/dev/null; then
-            tag=
-          fi
+          # A ref of these two forms, in any letter case (startsWith ignores case), puts the job in
+          # the tunamail-release environment, so it has to be a release tag: a branch named like
+          # one is not built as a dry run next to the key.
+          case "${REF,,}" in
+            refs/tags/tunamail-v* | tunamail-v*)
+              if [ -z "$tag" ] || ! gh api "repos/$GH_REPO/git/ref/tags/$tag" --silent 2>/dev/null; then
+                echo "::error::$REF is named like a release tag and is not one. For a dry run, give a branch or commit whose name does not start with tunamail-v."
+                exit 1
+              fi
+              ;;
+          esac
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           if [ -n "$tag" ]; then
             echo "Publishing $tag."
           else
-            echo "Dry run of $REF: the APKs are uploaded as workflow artifacts only."
+            echo "Dry run of $REF: signed with a key made for this run; the APKs are uploaded as workflow artifacts only."
           fi
 
       - name: Cleanup disk
@@ -113,17 +126,37 @@ jobs:
           disable-cache: 'true'
 
       - name: Write the keystore and signing configuration
+        id: keystore
         env:
           KEYSTORE: ${{ runner.temp }}/tunamail-release.p12
           KEYSTORE_BASE64: ${{ secrets.TUNAMAIL_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.TUNAMAIL_KEYSTORE_PASSWORD }}
+          TAG: ${{ steps.target.outputs.tag }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Release keystore secrets are not set."
-            exit 1
-          fi
           umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+          if [ -n "$TAG" ]; then
+            if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+              echo "::error::Release keystore secrets are not set in the tunamail-release environment."
+              exit 1
+            fi
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE"
+          else
+            # The dry run. Its environment has no secrets, so a keystore secret it can read is a
+            # repository secret, which every ref can read.
+            if [ -n "$KEYSTORE_BASE64" ] || [ -n "$KEYSTORE_PASSWORD" ]; then
+              echo "::error::A dry run can read a release keystore secret. Keep both in the tunamail-release environment only and delete the repository secrets."
+              exit 1
+            fi
+            # A key for this run only, under the release key's alias.
+            KEYSTORE_PASSWORD=$(openssl rand -hex 24)
+            export KEYSTORE_PASSWORD
+            keytool -genkeypair -storetype PKCS12 -keystore "$KEYSTORE" -storepass:env KEYSTORE_PASSWORD \
+              -alias tunamail -keyalg RSA -keysize 2048 -validity 2 \
+              -dname "CN=Tuna Mail dry run $GITHUB_RUN_ID (not a release key)"
+            cert=$(keytool -exportcert -keystore "$KEYSTORE" -storepass:env KEYSTORE_PASSWORD -alias tunamail |
+              sha256sum | cut -d ' ' -f 1)
+            echo "dry-run-cert=$cert" >> "$GITHUB_OUTPUT"
+          fi
           (
             printf 'tunamail.signing.storeFile=%s\n' "$KEYSTORE"
             printf 'tunamail.signing.storePassword=%s\n' "$KEYSTORE_PASSWORD"
@@ -144,11 +177,25 @@ jobs:
         id: apks
         env:
           TAG: ${{ steps.target.outputs.tag }}
+          DRY_RUN_CERT_SHA256: ${{ steps.keystore.outputs.dry-run-cert }}
         run: |
           build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
           out=app-tunamail/build/outputs/apk/release
           find app-tunamail/build/outputs -name '*.apk' -o -name output-metadata.json
-          expected=$(printf '%s' "$RELEASE_CERT_SHA256" | tr -d ':' | tr 'A-F' 'a-f')
+          # What is published is signed with the release key and nothing else; a dry run is signed
+          # with the key it made.
+          if [ -n "$TAG" ]; then
+            signer="the Tuna Mail release key"
+            cert=$RELEASE_CERT_SHA256
+          else
+            signer="this dry run's key"
+            cert=$DRY_RUN_CERT_SHA256
+          fi
+          expected=$(printf '%s' "$cert" | tr -d ':' | tr 'A-F' 'a-f')
+          if [ -z "$expected" ]; then
+            echo "::error::No certificate to check the APKs against."
+            exit 1
+          fi
           # AGP lists what it built, one element per ABI split, in output-metadata.json.
           metadata="$out/output-metadata.json"
           version=$(jq -r '[.elements[].versionName] | unique | if length == 1 then .[0] else "" end' "$metadata")
@@ -175,7 +222,7 @@ jobs:
             digests=$(grep -i 'certificate SHA-256 digest:' <<< "$certs" | sed -E 's/.*: *//' | tr -d ' :' | tr 'A-F' 'a-f' | sort -u)
             if [ "$signers" -lt 1 ] || [ "$digests" != "$expected" ]; then
               echo "$certs" >&2
-              echo "::error::$apk is not signed with the Tuna Mail release key (got $signers signer line(s), SHA-256 ${digests:-none})."
+              echo "::error::$apk is not signed with $signer (got $signers signer line(s), SHA-256 ${digests:-none})."
               exit 1
             fi
             # Each APK carries the native libraries of its own ABI only.
@@ -191,7 +238,11 @@ jobs:
           {
             echo "### Tuna Mail $version"
             echo
-            echo "Signed with the release key (certificate SHA-256 \`$RELEASE_CERT_SHA256\`)."
+            if [ -n "$TAG" ]; then
+              echo "Signed with the release key (certificate SHA-256 \`$RELEASE_CERT_SHA256\`)."
+            else
+              echo "Dry run: signed with a key made for this run (certificate SHA-256 \`$expected\`), not with the release key. These APKs cannot update an installed release."
+            fi
             echo
             echo '```'
             cat "$RUNNER_TEMP/dist/SHA256SUMS"
@@ -201,7 +252,7 @@ jobs:
       - name: Upload the APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tuna-mail-${{ steps.apks.outputs.version }}
+          name: tuna-mail-${{ steps.apks.outputs.version }}${{ steps.target.outputs.tag == '' && '-dry-run' || '' }}
           path: ${{ runner.temp }}/dist/
           if-no-files-found: error
 
