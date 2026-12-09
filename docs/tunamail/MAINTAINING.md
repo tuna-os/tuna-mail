@@ -177,16 +177,23 @@ TUNAMAIL_MEMORY=7000m tools/build-env/run.sh ./gradlew \
 
 Releases are built, signed and published by
 [`.github/workflows/tunamail-release.yml`](../../.github/workflows/tunamail-release.yml), never by
-hand: the release key exists only offline and in the repository's Actions secrets.
+hand: the release key exists only offline and in the secrets of the `tunamail-release`
+environment, which the release job runs in.
+
+The release key signs commits on `main` only. Before any code of the checked-out tree runs, the
+workflow compares the commit it builds with `main` and stops if the commit is not on `main`. The
+`tunamail-release` environment accepts only the branch `main` and `tunamail-v*` tags, and it has a
+required reviewer: every run, dry runs included, waits in **Actions** until a reviewer approves it
+(**Review deployments**). The job does not get the key until then.
 
 1. Set `versionName` (and raise `versionCode`) in `app-tunamail/build.gradle.kts` on `main`.
 2. Dry run: **Actions → Tuna Mail - Release → Run workflow** with `ref` set to `main` (or
-   `gh workflow run tunamail-release.yml -f ref=main`). It builds, signs and checks the APKs and
-   uploads them as a workflow artifact, and publishes nothing.
+   `gh workflow run tunamail-release.yml -f ref=main`), then approve the run. It builds, signs and
+   checks the APKs and uploads them as a workflow artifact, and publishes nothing.
 3. Tag the same commit `tunamail-v<versionName>` and push the tag
    (`git tag tunamail-v0.1.0 && git push origin tunamail-v0.1.0`). The workflow builds the tag,
-   refuses a tag that does not match the APK's `versionName`, and creates the GitHub release
-   "Tuna Mail <versionName>" with `tuna-mail-<versionName>-arm64-v8a.apk`,
+   waits for approval, refuses a tag that does not match the APK's `versionName`, and creates
+   the GitHub release "Tuna Mail <versionName>" with `tuna-mail-<versionName>-arm64-v8a.apk`,
    `tuna-mail-<versionName>-x86_64.apk` and `SHA256SUMS`. The notes link the tag's source tree and
    the Tuta and Proton SDK sources it was built with, as the GPL requires. To redo a failed release,
    run the workflow by hand with the tag as `ref`; it replaces the assets.
@@ -195,7 +202,8 @@ Before anything is published, the workflow checks with `apksigner` that each APK
 signer whose certificate SHA-256 is the release key's (listed in [oauth.md](oauth.md#release-key)),
 and that it carries the native libraries of its own ABI only.
 
-The workflow needs these Actions secrets:
+The workflow needs these secrets, set as environment secrets of `tunamail-release` and not as
+repository secrets:
 
 |            Secret            |                       What it is                        |
 |------------------------------|---------------------------------------------------------|
