@@ -1,0 +1,52 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Renovate does one thing here: it proposes a move of the Tuta and Proton SDK pins when tuna-os/tuta-unofficial-sdk or tuna-os/proton-unofficial-sdk publishes a release. Every other dependency stays with Dependabot (.github/dependabot.yml).",
+  "enabledManagers": [
+    "custom.regex"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The release tag in an SDK's download URL and the SHA-256 of its -maven.zip asset (tools/tunamail/tunamail.settings.gradle.kts). The datasource finds the asset with this digest in the pinned release and hashes the asset of the same name in the new release.",
+      "managerFilePatterns": [
+        "/^tools/tunamail/tunamail\\.settings\\.gradle\\.kts$/"
+      ],
+      "matchStrings": [
+        "tuna-os/(?<sdk>tuta|proton)-unofficial-sdk/releases/download/(?<currentValue>v\\d+\\.\\d+\\.\\d+)/\" \\+\\s+\"[^\"]+-maven\\.zip\",\\s+sha256 = \"(?<currentDigest>[0-9a-f]{64})\""
+      ],
+      "depNameTemplate": "tuna-os/{{{sdk}}}-unofficial-sdk",
+      "datasourceTemplate": "github-release-attachments"
+    },
+    {
+      "customType": "regex",
+      "description": "Every other place that names the SDK version: the archive name and Maven coordinate, and the table in docs/tunamail/providers.md.",
+      "managerFilePatterns": [
+        "/^tools/tunamail/tunamail\\.settings\\.gradle\\.kts$/",
+        "/^backend/(tuta|proton)/build\\.gradle\\.kts$/",
+        "/^docs/tunamail/providers\\.md$/"
+      ],
+      "matchStrings": [
+        "\"(?<sdk>tuta|proton)-sdk-android-(?<currentValue>\\d+\\.\\d+\\.\\d+)(?:-maven\\.zip)?\"",
+        "\"org\\.tunaos\\.(?<sdk>tuta|proton):[a-z-]+:(?<currentValue>\\d+\\.\\d+\\.\\d+)\"",
+        "`org\\.tunaos\\.(?<sdk>tuta|proton):[a-z-]+`\\s*\\|\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)\\s*\\|[^|\\n]*\\|\\s*https://github\\.com/tuna-os/[a-z-]+/releases/tag/v\\d+\\.\\d+\\.\\d+"
+      ],
+      "depNameTemplate": "tuna-os/{{{sdk}}}-unofficial-sdk",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "An SDK release can be a security fix that Tuna Mail does not ship until the pin moves (tuna-os/gtk-office-suite#2761), so a move is proposed at once and all of its lines travel in one pull request. Never automerged: a person reads the SDK's CHANGELOG first.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "schedule": [
+        "at any time"
+      ],
+      "prConcurrentLimit": 0,
+      "minimumReleaseAge": null,
+      "automerge": false
+    }
+  ]
+}
