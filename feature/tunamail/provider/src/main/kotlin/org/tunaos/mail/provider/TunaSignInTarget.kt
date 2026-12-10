@@ -54,7 +54,7 @@ class AccountSignInTarget(
 
     override suspend fun complete(session: String) {
         val replaced = withContext(ioDispatcher) {
-            sessions.replace(accountId, session).also { backendReset.reset(accountId) }
+            sessions.replace(accountId, provider.serverType, session).also { backendReset.reset(accountId) }
         }
         if (replaced != null && replaced != session) provider.revoke(replaced)
     }

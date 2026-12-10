@@ -61,7 +61,7 @@ class TutaFlagLabelActivity : ComponentActivity() {
         val choice = TutaFlagLabelChoice(
             backendStorage = backendStorageFactory.createBackendStorage(account.id),
             api = api,
-            sessions = sessions.tutaSessionSource(account.id, account.incomingServerSettings.username),
+            sessions = sessions.sourceFor(account.id, TUTA_SERVER_TYPE, account.incomingServerSettings.username),
         )
         setContent {
             themeProvider.WithTheme {

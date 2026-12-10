@@ -96,6 +96,52 @@ class EncryptedFileSessionStoreTest {
         store.put("../escape", SESSION)
     }
 
+    @Test
+    fun `the server type is kept with the session`() {
+        store.put(ACCOUNT, SESSION, "tuta")
+
+        assertThat(store.serverType(ACCOUNT)).isEqualTo("tuta")
+        assertThat(store.get(ACCOUNT)).isEqualTo(SESSION)
+        assertThat(store.accountUuids()).isEqualTo(setOf(ACCOUNT))
+    }
+
+    @Test
+    fun `a session saved without a type has none, and drops an earlier one`() {
+        store.put(ACCOUNT, SESSION, "tuta")
+        store.put(ACCOUNT, SESSION)
+
+        assertThat(store.serverType(ACCOUNT)).isNull()
+    }
+
+    @Test
+    fun `replace records the new type and returns the old session`() {
+        store.put(ACCOUNT, SESSION, "tuta")
+
+        assertThat(store.replace(ACCOUNT, "{\"other\":1}", "proton")).isEqualTo(SESSION)
+        assertThat(store.serverType(ACCOUNT)).isEqualTo("proton")
+    }
+
+    @Test
+    fun `remove deletes the type with the session`() {
+        store.put(ACCOUNT, SESSION, "tuta")
+
+        store.remove(ACCOUNT)
+
+        assertThat(store.serverType(ACCOUNT)).isNull()
+        assertThat(File(directory, "$ACCOUNT.type").exists()).isFalse()
+    }
+
+    @Test
+    fun `a session that no longer decrypts loses its type too`() {
+        store.put(ACCOUNT, SESSION, "tuta")
+        val otherKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val other = EncryptedFileSessionStore(directory) { otherKey }
+
+        assertThat(other.get(ACCOUNT)).isNull()
+
+        assertThat(File(directory, "$ACCOUNT.type").exists()).isFalse()
+    }
+
     private companion object {
         const val ACCOUNT = "0b1f6a8e-1c1e-4c43-9a43-5d1c1f0e2a11"
         const val OTHER_ACCOUNT = "9c1f6a8e-1c1e-4c43-9a43-5d1c1f0e2a99"

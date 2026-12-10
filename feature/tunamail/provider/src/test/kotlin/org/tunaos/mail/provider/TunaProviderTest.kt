@@ -284,6 +284,60 @@ class TunaProviderTest {
         assertThat(provider.revoked).containsExactly("removed-session")
     }
 
+    @Test
+    fun `a removed account's session is revoked through the provider it was saved for only`() = runTest {
+        val removed = AccountIdFactory.create()
+        store.put(removed.toString(), "removed-session", "other")
+        val cleaner = TunaAccountCleaner(store, FakeLegacyAccountManager(emptyList()), listOf(provider))
+
+        cleaner.removeOrphanedSessions()
+
+        assertThat(store.accountUuids()).isEmpty()
+        assertThat(provider.revoked).isEmpty()
+    }
+
+    @Test
+    fun `a removed account's session saved with the provider's type is revoked through it`() = runTest {
+        val removed = AccountIdFactory.create()
+        store.put(removed.toString(), "removed-session", "fake")
+        val cleaner = TunaAccountCleaner(store, FakeLegacyAccountManager(emptyList()), listOf(provider))
+
+        cleaner.removeOrphanedSessions()
+
+        assertThat(provider.revoked).containsExactly("removed-session")
+    }
+
+    @Test
+    fun `signing in again records the provider's type`() = runTest {
+        val accountId = AccountIdFactory.create()
+        val target = AccountSignInTarget(
+            accountId = accountId,
+            email = EMAIL,
+            provider = provider,
+            sessions = TunaAccountSessions(store, handoff, FakeLegacyAccountManager(listOf(legacyAccount(accountId)))),
+            backendReset = {},
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        target.complete(SESSION)
+
+        assertThat(store.serverType(accountId.toString())).isEqualTo("fake")
+    }
+
+    @Test
+    fun `the session source saves a renewed session and forgets a refused one`() {
+        val accountId = AccountIdFactory.create()
+        val sessions = TunaAccountSessions(store, handoff, FakeLegacyAccountManager(listOf(legacyAccount(accountId))))
+        val source = sessions.sourceFor(accountId, "fake", EMAIL)
+
+        source.save(SESSION)
+        assertThat(source.current()).isEqualTo(SESSION)
+        assertThat(store.serverType(accountId.toString())).isEqualTo("fake")
+
+        source.invalidate()
+        assertThat(source.current()).isNull()
+    }
+
     private fun setupExtension(repository: InMemoryAccountStateRepository) =
         TunaAccountSetupExtension(listOf(provider), repository, handoff)
 
@@ -331,6 +385,18 @@ class TunaProviderTest {
         override fun remove(accountUuid: String) {
             sessions.remove(accountUuid)
         }
+
+        private val types = mutableMapOf<String, String>()
+
+        override fun put(accountUuid: String, session: String, serverType: String) {
+            put(accountUuid, session)
+            types[accountUuid] = serverType
+        }
+
+        override fun replace(accountUuid: String, session: String, serverType: String): String? =
+            replace(accountUuid, session).also { types[accountUuid] = serverType }
+
+        override fun serverType(accountUuid: String) = types[accountUuid]
 
         override fun accountUuids() = sessions.keys.toSet()
     }
