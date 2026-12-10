@@ -4,6 +4,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -81,10 +82,26 @@ class SdkTutaRecipientLookup(
     }
 }
 
-/** A composer's [TutaComposeState], kept across configuration changes, in memory only. */
-class TutaComposeViewModel : ViewModel() {
-    val state = TutaComposeState()
+/**
+ * A composer's [TutaComposeState]. A configuration change keeps all of it, in memory. When the system ends the
+ * process and restores the composer later, only the confidential choice comes back, from [savedState]: the passwords
+ * are never saved, so the restored composer asks for them again before it sends.
+ */
+class TutaComposeViewModel(private val savedState: SavedStateHandle) : ViewModel() {
+    val state = TutaComposeState(
+        confidential = savedState[KEY_CONFIDENTIAL] ?: false,
+        chosen = savedState[KEY_CHOSEN] ?: false,
+        onChoice = { confidential, chosen ->
+            savedState[KEY_CONFIDENTIAL] = confidential
+            savedState[KEY_CHOSEN] = chosen
+        },
+    )
     var isLookingUp = false
+
+    private companion object {
+        const val KEY_CONFIDENTIAL = "confidential"
+        const val KEY_CHOSEN = "chosen"
+    }
 }
 
 private class TutaComposeOptions(
