@@ -14,7 +14,7 @@ import net.thunderbird.feature.thundermail.thunderbird.inject.featureThundermail
 import org.koin.dsl.module
 import org.tunaos.mail.BuildConfig
 
-val featureDiModule = module {
+internal val featureDiModule = module {
     includes(featureAccountSettingsModule)
     includes(telemetryModule)
     includes(featureFundingModule)

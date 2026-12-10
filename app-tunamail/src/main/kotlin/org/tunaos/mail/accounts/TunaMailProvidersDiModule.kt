@@ -11,7 +11,7 @@ import org.tunaos.mail.provider.tunaMailProviderDiModule
  * Tuna Mail's native accounts: the provider-neutral wiring and one module per provider. The backends and the address
  * discovery reach the app through `developmentModuleAdditions` (`tunaBackendFactories`, `tunaAutoDiscoveries`).
  */
-val tunaMailProvidersDiModule = module {
+internal val tunaMailProvidersDiModule = module {
     includes(tunaMailProviderDiModule)
     includes(featureTunaMailProtonDiModule)
     includes(featureTunaMailTutaDiModule)

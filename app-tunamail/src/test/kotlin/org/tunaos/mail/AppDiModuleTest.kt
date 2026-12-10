@@ -40,7 +40,7 @@ import org.koin.test.verify.verify
 import org.openintents.openpgp.OpenPgpApiManager
 import org.tunaos.mail.provider.TunaSignInTarget
 
-class DependencyInjectionTest {
+class AppDiModuleTest {
 
     @OptIn(KoinExperimentalAPI::class)
     @Test

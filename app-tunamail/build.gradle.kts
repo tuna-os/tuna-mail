@@ -227,7 +227,7 @@ dependencies {
     debugImplementation(projects.backend.demo)
     debugImplementation(projects.feature.autodiscovery.demo)
 
-    // Required for DependencyInjectionTest
+    // Required for AppDiModuleTest
     testImplementation(projects.feature.account.api)
     testImplementation(projects.feature.account.common)
     testImplementation(projects.feature.thundermail.internal)
