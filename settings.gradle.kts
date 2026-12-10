@@ -275,6 +275,7 @@ include(
     ":legacy:core",
     ":legacy:crypto-openpgp",
     ":legacy:di",
+    ":legacy:logging",
     ":legacy:mailstore",
     ":legacy:message",
     ":legacy:storage",
