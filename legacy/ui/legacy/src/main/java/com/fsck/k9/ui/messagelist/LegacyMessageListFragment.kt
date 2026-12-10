@@ -88,7 +88,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import androidx.annotation.GuardedBy
 import net.thunderbird.backend.api.search.SearchStep
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.components.core.outcome.Outcome

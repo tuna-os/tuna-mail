@@ -9,7 +9,6 @@ import com.fsck.k9.mail.MessageDownloadState
 import com.fsck.k9.mail.internet.MimeMessage
 import java.util.Date
 import kotlinx.coroutines.runBlocking
-import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.core.common.mail.Flag
 import net.thunderbird.legacy.logging.Log
 import org.tunaos.proton.ProtonException
@@ -220,7 +219,7 @@ internal fun ProtonMailHeader.flags(): Map<Flag, Boolean> = mapOf(
 )
 
 internal fun ProtonMailHeader.toMimeMessage(mime: ByteArray): MimeMessage {
-    val message = MimeMessage.parseMimeMessage(mime.inputStream(), false)
+    val message = MimeMessage.parseMimeMessage(mime.inputStream(), false, Log)
     message.uid = id
     message.setInternalDate(Date(dateMs))
     for ((flag, isSet) in flags()) message.setFlag(flag, isSet)

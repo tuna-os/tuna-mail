@@ -601,7 +601,7 @@ class TutaBackendTest {
     )
 
     private fun parse(text: String): MimeMessage =
-        MimeMessage.parseMimeMessage(text.replace("\n", "\r\n").byteInputStream(), false)
+        MimeMessage.parseMimeMessage(text.replace("\n", "\r\n").byteInputStream(), false, TestLogger())
 
     companion object {
         const val INBOX = "folders/inbox"
