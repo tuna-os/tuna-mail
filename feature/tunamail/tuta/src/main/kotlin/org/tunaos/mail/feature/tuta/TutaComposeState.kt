@@ -8,14 +8,22 @@ import org.tunaos.tuta.ContactPassword
  * One composer's Tuta delivery: whether the message goes confidential, which recipients are outside Tuta, and the
  * password each of those needs. The passwords live here, in memory, and go nowhere but [passwordsFor]: never into a
  * draft, the instance state or a log.
+ *
+ * The choice itself is no secret and must outlive this object: [onChoice] is told it on every change, and a composer
+ * the system restores starts from the [confidential] and [chosen] it was last told. Starting such a composer from
+ * the default would send a message the user marked confidential as ordinary mail.
  */
-class TutaComposeState {
+class TutaComposeState(
+    confidential: Boolean = false,
+    chosen: Boolean = false,
+    private val onChoice: (confidential: Boolean, chosen: Boolean) -> Unit = { _, _ -> },
+) {
     /** End to end encrypted for everyone, recipients outside Tuta reading it behind a password. */
-    var isConfidential: Boolean = false
+    var isConfidential: Boolean = confidential
         private set
 
     /** The user chose [isConfidential] in this composer, so an opened draft's choice no longer overrides it. */
-    private var isChosen = false
+    private var isChosen = chosen
 
     private val reach = TutaRecipientReach()
     private val passwords = mutableMapOf<String, String>()
@@ -26,12 +34,14 @@ class TutaComposeState {
     fun setConfidential(confidential: Boolean) {
         isConfidential = confidential
         isChosen = true
+        onChoice(isConfidential, isChosen)
     }
 
     /** A draft opened with [headerValue] in its [TUTA_CONFIDENTIAL_HEADER], unless the user chose already. */
     fun onDraftOpened(headerValue: String?) {
         if (isChosen || headerValue == null) return
         isConfidential = headerValue.trim().equals(confidentialHeaderValue(true), ignoreCase = true)
+        onChoice(isConfidential, isChosen)
     }
 
     /**

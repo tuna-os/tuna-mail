@@ -26,16 +26,16 @@ class TunaSdk(val name: String, val url: String, val sha256: String)
 
 val tunaSdks = listOf(
     TunaSdk(
-        name = "tuta-sdk-android-0.3.0",
-        url = "https://github.com/tuna-os/tuta-unofficial-sdk/releases/download/v0.3.0/" +
-            "tuta-sdk-android-0.3.0-maven.zip",
-        sha256 = "286d59ee78d9892a805405bd88741b11aeca64a44e90064354312bd6d433710b",
+        name = "tuta-sdk-android-0.3.1",
+        url = "https://github.com/tuna-os/tuta-unofficial-sdk/releases/download/v0.3.1/" +
+            "tuta-sdk-android-0.3.1-maven.zip",
+        sha256 = "95ec021491766c3ebdc90af2626430f61527206dbb525206e9a5c80d43948361",
     ),
     TunaSdk(
-        name = "proton-sdk-android-0.1.3",
-        url = "https://github.com/tuna-os/proton-unofficial-sdk/releases/download/v0.1.3/" +
-            "proton-sdk-android-0.1.3-maven.zip",
-        sha256 = "c5ab1bbc448e8fde30107ca7b179cc17dc09baf354624e8a84c03646b953a239",
+        name = "proton-sdk-android-0.1.5",
+        url = "https://github.com/tuna-os/proton-unofficial-sdk/releases/download/v0.1.5/" +
+            "proton-sdk-android-0.1.5-maven.zip",
+        sha256 = "f82d0a20b63fd024a7ae90a0f98fe6312b777a53a52da9eb6a25530b042f01d8",
     ),
 )
 
