@@ -9,7 +9,7 @@ import org.tunaos.mail.provider.TunaMailProvider
 import org.tunaos.proton.ProtonClient
 
 /** Binds Proton Mail as a [TunaMailProvider]; one SDK client serves every account. */
-val featureTunaMailProtonModule = module {
+val featureTunaMailProtonDiModule = module {
     single { ProtonClient() }
     single<TunaMailProvider>(named(PROTON_SERVER_TYPE)) {
         ProtonMailProvider(

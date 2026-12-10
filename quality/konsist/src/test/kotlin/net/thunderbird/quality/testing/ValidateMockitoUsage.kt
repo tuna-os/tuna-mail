@@ -74,6 +74,7 @@ class ValidateMockitoUsage {
             legacy/core/src/test/java/com/fsck/k9/notification/SyncNotificationControllerTest.kt
             legacy/core/src/test/java/com/fsck/k9/preferences/AccountSettingsUpgraderTest.kt
             legacy/core/src/test/java/com/fsck/k9/preferences/FolderSettingsUpgraderTest.kt
+            legacy/core/src/test/java/com/fsck/k9/preferences/OwnBackendAccountImportExportTest.kt
             legacy/core/src/test/java/com/fsck/k9/preferences/ServerSettingsUpgraderTest.kt
             legacy/core/src/test/java/com/fsck/k9/preferences/SettingsExporterTest.kt
             legacy/core/src/test/java/com/fsck/k9/preferences/SettingsImporterTest.kt

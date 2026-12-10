@@ -7,14 +7,14 @@ import net.thunderbird.backend.api.BackendFactory
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
-import org.tunaos.mail.backend.session.tunaSessionModule
+import org.tunaos.mail.backend.session.tunaSessionDiModule
 
 /**
  * The provider-neutral part of Tuna Mail's native accounts; each provider's own module binds a [TunaMailProvider], and
  * the app binds the [TunaBackendReset].
  */
-val tunaMailProviderModule = module {
-    includes(tunaSessionModule)
+val tunaMailProviderDiModule = module {
+    includes(tunaSessionDiModule)
 
     single { TunaSignInHandoff() }
     single { TunaAccountSessions(store = get(), handoff = get(), accountManager = get()) }

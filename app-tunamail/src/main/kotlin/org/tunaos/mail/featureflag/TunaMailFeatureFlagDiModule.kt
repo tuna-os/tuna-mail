@@ -6,7 +6,7 @@ import net.thunderbird.core.featureflag.model.EmptyAppVariantOverride
 import net.thunderbird.core.featureflag.serialization.FlagRegistryOverrideSerializer
 import org.koin.dsl.module
 
-val tunaMailFeatureFlagModule = module {
+val tunaMailFeatureFlagDiModule = module {
     includes(featureFlagModule)
     factory<AppVariantOverrides.Factory> { TunaMailOverrides.Factory }
     factory { FlagRegistryOverrideSerializer(k9Factory = get(), thunderbirdFactory = EmptyAppVariantOverride) }

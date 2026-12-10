@@ -12,7 +12,7 @@ import org.tunaos.mail.provider.TunaMailProvider
 import org.tunaos.tuta.TutaClient
 
 /** Tuta accounts: the SDK client, the backend and the setup screens. */
-val featureTunaMailTutaModule = module {
+val featureTunaMailTutaDiModule = module {
     // One client for the app; it loads the native library on first use.
     single<TutaApi> { SdkTutaApi(TutaClient(clientName = get<String>(named("ClientInfoAppName")))) }
     single<TutaSignIn> { SdkTutaSignIn(api = get(), scope = get(named("AppCoroutineScope"))) }

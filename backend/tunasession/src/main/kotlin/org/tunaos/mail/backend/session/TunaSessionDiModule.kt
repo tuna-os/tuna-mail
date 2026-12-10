@@ -5,7 +5,7 @@ import java.io.File
 import org.koin.dsl.module
 
 /** Binds the app's [TunaSessionStore]: encrypted files in the no-backup directory, keyed in the Keystore. */
-val tunaSessionModule = module {
+val tunaSessionDiModule = module {
     single<TunaSessionStore> {
         val context: Context = get()
         EncryptedFileSessionStore(

@@ -16,7 +16,7 @@ class TunaMailApp : FeatureFlagApplication() {
     override val appVersion: String = BuildConfig.VERSION_NAME
     override val buildType: String = BuildConfig.BUILD_TYPE
 
-    override fun provideAppModule(): Module = appModule
+    override fun provideAppModule(): Module = appDiModule
 
     override fun onCreate() {
         super.onCreate()

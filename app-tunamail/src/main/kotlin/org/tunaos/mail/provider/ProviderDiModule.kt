@@ -11,7 +11,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.binds
 import org.koin.dsl.module
 
-internal val providerModule = module {
+internal val providerDiModule = module {
     single {
         TunaMailAppNameProvider(androidContext())
     } binds arrayOf(AppNameProvider::class, BrandNameProvider::class, FilePrefixProvider::class)

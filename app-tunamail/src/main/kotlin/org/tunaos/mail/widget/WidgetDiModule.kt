@@ -5,7 +5,7 @@ import app.k9mail.feature.widget.unread.UnreadWidgetConfig
 import net.thunderbird.feature.widget.message.list.featureWidgetMessageListModule
 import org.koin.dsl.module
 
-internal val widgetModule = module {
+internal val widgetDiModule = module {
     includes(featureWidgetMessageListModule)
 
     single<MessageListWidgetConfig> { TunaMailMessageListWidgetConfig() }
