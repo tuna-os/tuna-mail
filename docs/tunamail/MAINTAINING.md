@@ -221,6 +221,18 @@ and, optionally, the `TUNAMAIL_GOOGLE_CLIENT_ID` and `TUNAMAIL_MICROSOFT_CLIENT_
 secrets ([oauth.md](oauth.md)). Releases are installed from GitHub, directly or through Obtainium;
 [distribution.md](distribution.md) has the reasons, and what F-Droid would take.
 
+## Moving the SDK pins
+
+Tuna Mail pins a release of `tuna-os/tuta-unofficial-sdk` and of `tuna-os/proton-unofficial-sdk` by
+version, URL and SHA-256 (`tools/tunamail/tunamail.settings.gradle.kts`). Dependabot cannot see
+these pins, so Renovate (`renovate.json`) proposes the move when an SDK publishes a release. One
+pull request changes every line that names the version: the settings file, the Maven coordinate in
+`backend/tuta` or `backend/proton`, and the table in [providers.md](providers.md). Renovate never
+merges it. A person merges it after reading the SDK's `CHANGELOG.md`, because a release can be a
+security fix. Renovate does nothing else here; Dependabot keeps every other dependency. If no
+Renovate pull request appears, the owner has to add this repository to the Renovate app's
+repository access.
+
 ## Licence
 
 Upstream is Apache-2.0, and so is everything the fork adds here. Keep upstream's licence headers
