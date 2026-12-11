@@ -8,7 +8,12 @@ import com.fsck.k9.controller.MessagingController
 import com.fsck.k9.helper.SingleLiveEvent
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
+import net.thunderbird.backend.api.folder.RemoteFolderDeleter
+import net.thunderbird.backend.api.folder.RemoteFolderRenamer
+import net.thunderbird.components.core.outcome.Outcome
 import net.thunderbird.components.core.outcome.fold
 import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.core.android.account.LegacyAccountManager
@@ -21,6 +26,7 @@ import net.thunderbird.legacy.logging.Log
 private const val TAG = "FolderSettingsViewModel"
 
 private const val NO_FOLDER_ID = 0L
+private const val NOT_SUPPORTED = "not supported"
 
 class FolderSettingsViewModel(
     private val accountManager: LegacyAccountManager,
@@ -36,6 +42,18 @@ class FolderSettingsViewModel(
 
     val showClearFolderInMenu: Boolean
         get() = this::accountId.isInitialized && folderId != NO_FOLDER_ID
+
+    val showRenameFolderInMenu: Boolean
+        get() = canChangeRemoteFolder { it is RemoteFolderRenamer }
+
+    val showDeleteFolderInMenu: Boolean
+        get() = canChangeRemoteFolder { it is RemoteFolderDeleter }
+
+    private var isLocalOnly = true
+
+    private fun canChangeRemoteFolder(check: (Any) -> Boolean): Boolean {
+        return showClearFolderInMenu && !isLocalOnly && check(messagingController.getBackend(accountId))
+    }
 
     fun getFolderSettingsLiveData(accountId: AccountId, folderId: Long): LiveData<FolderSettingsResult> {
         return folderSettingsLiveData ?: createFolderSettingsLiveData(accountId, folderId).also {
@@ -57,6 +75,7 @@ class FolderSettingsViewModel(
 
             this@FolderSettingsViewModel.accountId = accountId
             this@FolderSettingsViewModel.folderId = folderId
+            isLocalOnly = folderDetails.folder.isLocalOnly
 
             val folderSettingsData = FolderSettingsData(
                 folder = folderDetails.folder,
@@ -85,6 +104,57 @@ class FolderSettingsViewModel(
         messagingController.clearFolder(accountId, folderId)
     }
 
+    fun showRenameFolderDialog() {
+        sendActionEvent(Action.ShowRenameFolderDialog)
+    }
+
+    fun showDeleteFolderConfirmationDialog() {
+        sendActionEvent(Action.ShowDeleteFolderConfirmationDialog)
+    }
+
+    fun onRenameFolder(newName: String) {
+        changeRemoteFolder { backend, folderServerId ->
+            (backend as? RemoteFolderRenamer)?.rename(folderServerId, newName.trim())
+        }
+    }
+
+    fun onDeleteFolderConfirmation() {
+        changeRemoteFolder { backend, folderServerId ->
+            (backend as? RemoteFolderDeleter)?.delete(folderServerId)
+        }
+    }
+
+    private fun changeRemoteFolder(
+        change: suspend (backend: Any, folderServerId: String) -> Outcome<
+            RemoteFolderChangeOutcome.Success,
+            RemoteFolderChangeOutcome.Error,
+            >?,
+    ) {
+        viewModelScope.launch {
+            val outcome = withContext(ioDispatcher) {
+                val folderServerId = messagingController.getFolderServerId(accountId, folderId)
+                change(messagingController.getBackend(accountId), folderServerId)
+            }
+            val failureReason = if (outcome == null) {
+                NOT_SUPPORTED
+            } else {
+                outcome.fold(onSuccess = { null }, onFailure = { it.describe() })
+            }
+            if (failureReason == null) {
+                withContext(ioDispatcher) { messagingController.refreshFolderListSynchronous(accountId) }
+                sendActionEvent(Action.FolderChanged)
+            } else {
+                sendActionEvent(Action.ShowFolderChangeFailed(failureReason))
+            }
+        }
+    }
+
+    private fun RemoteFolderChangeOutcome.Error.describe(): String = when (this) {
+        RemoteFolderChangeOutcome.Error.NotFound -> "folder not found"
+        is RemoteFolderChangeOutcome.Error.Rejected -> reason
+        is RemoteFolderChangeOutcome.Error.Failed -> reason
+    }
+
     fun getActionEvents(): LiveData<Action> = actionLiveData
 
     private fun sendActionEvent(action: Action) {
@@ -98,4 +168,8 @@ data class FolderSettingsData(val folder: Folder, val dataStore: FolderSettingsD
 
 sealed class Action {
     object ShowClearFolderConfirmationDialog : Action()
+    object ShowRenameFolderDialog : Action()
+    object ShowDeleteFolderConfirmationDialog : Action()
+    object FolderChanged : Action()
+    data class ShowFolderChangeFailed(val reason: String) : Action()
 }

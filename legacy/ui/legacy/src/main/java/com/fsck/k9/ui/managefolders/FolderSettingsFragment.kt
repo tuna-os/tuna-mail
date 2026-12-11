@@ -5,6 +5,9 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
+import android.widget.EditText
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
 import androidx.lifecycle.Lifecycle
@@ -41,12 +44,22 @@ class FolderSettingsFragment : PreferenceFragmentCompat(), ConfirmationDialogFra
 
                     val clearFolderItem = menu.findItem(R.id.clear_local_folder)
                     clearFolderItem.isVisible = viewModel.showClearFolderInMenu
+                    menu.findItem(R.id.rename_folder).isVisible = viewModel.showRenameFolderInMenu
+                    menu.findItem(R.id.delete_folder).isVisible = viewModel.showDeleteFolderInMenu
                 }
 
                 override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                     return when (menuItem.itemId) {
                         R.id.clear_local_folder -> {
                             viewModel.showClearFolderConfirmationDialog()
+                            true
+                        }
+                        R.id.rename_folder -> {
+                            viewModel.showRenameFolderDialog()
+                            true
+                        }
+                        R.id.delete_folder -> {
+                            viewModel.showDeleteFolderConfirmationDialog()
                             true
                         }
                         else -> false
@@ -98,6 +111,16 @@ class FolderSettingsFragment : PreferenceFragmentCompat(), ConfirmationDialogFra
     private fun handleActionEvents(action: Action) {
         when (action) {
             is Action.ShowClearFolderConfirmationDialog -> showClearFolderConfirmationDialog()
+            is Action.ShowRenameFolderDialog -> showRenameFolderDialog()
+            is Action.ShowDeleteFolderConfirmationDialog -> showDeleteFolderConfirmationDialog()
+            is Action.FolderChanged -> navigateBack()
+            is Action.ShowFolderChangeFailed -> {
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.folder_change_failed, action.reason),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
         }
     }
 
@@ -113,6 +136,30 @@ class FolderSettingsFragment : PreferenceFragmentCompat(), ConfirmationDialogFra
         dialogFragment.show(requireFragmentManager(), TAG_CLEAR_FOLDER_CONFIRMATION)
     }
 
+    private fun showRenameFolderDialog() {
+        val input = EditText(requireContext())
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.dialog_rename_folder_title)
+            .setView(input)
+            .setPositiveButton(R.string.dialog_rename_folder_action) { _, _ ->
+                viewModel.onRenameFolder(input.text.toString())
+            }
+            .setNegativeButton(BaseR.string.cancel_action, null)
+            .show()
+    }
+
+    private fun showDeleteFolderConfirmationDialog() {
+        val dialogFragment = ConfirmationDialogFragment.newInstance(
+            DIALOG_DELETE_FOLDER,
+            getString(R.string.dialog_confirm_delete_folder_title),
+            getString(R.string.dialog_confirm_delete_folder_message),
+            getString(R.string.dialog_confirm_delete_folder_action),
+            getString(BaseR.string.cancel_action),
+        )
+        dialogFragment.setTargetFragment(this, REQUEST_DELETE_FOLDER)
+        dialogFragment.show(requireFragmentManager(), TAG_DELETE_FOLDER_CONFIRMATION)
+    }
+
     private fun setPreferenceVisibility(folderSettings: FolderSettingsData) {
         if (folderSettings.folder.isLocalOnly) {
             requirePreference<Preference>(PREFERENCE_SYNC).isVisible = false
@@ -125,6 +172,9 @@ class FolderSettingsFragment : PreferenceFragmentCompat(), ConfirmationDialogFra
         when (dialogId) {
             DIALOG_CLEAR_FOLDER -> {
                 viewModel.onClearFolderConfirmation()
+            }
+            DIALOG_DELETE_FOLDER -> {
+                viewModel.onDeleteFolderConfirmation()
             }
         }
     }
@@ -144,6 +194,9 @@ class FolderSettingsFragment : PreferenceFragmentCompat(), ConfirmationDialogFra
         private const val DIALOG_CLEAR_FOLDER = 1
         private const val REQUEST_CLEAR_FOLDER = 1
         private const val TAG_CLEAR_FOLDER_CONFIRMATION = "clear_folder_confirmation"
+        private const val DIALOG_DELETE_FOLDER = 2
+        private const val REQUEST_DELETE_FOLDER = 2
+        private const val TAG_DELETE_FOLDER_CONFIRMATION = "delete_folder_confirmation"
 
         private const val PREFERENCE_TOP_CATEGORY = "folder_settings"
         private const val PREFERENCE_SYNC = "folder_settings_sync"

@@ -564,6 +564,8 @@
     <string name="folder_settings_push_label">Enable Push</string>
     <string name="folder_settings_notifications_label">Notifications</string>
     <string name="folder_settings_clear_local_folder_action">Clear local messages</string>
+    <string name="folder_settings_rename_folder_action">Rename folder</string>
+    <string name="folder_settings_delete_folder_action">Delete folder</string>
 
     <string name="account_settings_incoming_label">Incoming server</string>
     <string name="account_settings_incoming_summary">Configure the incoming mail server</string>
@@ -790,6 +792,13 @@
     <string name="dialog_confirm_clear_local_folder_title">Clear local messages?</string>
     <string name="dialog_confirm_clear_local_folder_message">This will remove all local messages from the folder. No messages will be deleted from the server.</string>
     <string name="dialog_confirm_clear_local_folder_action">Clear messages</string>
+
+    <string name="dialog_rename_folder_title">Rename folder</string>
+    <string name="dialog_rename_folder_action">Rename</string>
+    <string name="dialog_confirm_delete_folder_title">Delete folder?</string>
+    <string name="dialog_confirm_delete_folder_message">This will delete the folder on the server. Depending on the provider, its messages are kept or moved to Trash.</string>
+    <string name="dialog_confirm_delete_folder_action">Delete folder</string>
+    <string name="folder_change_failed">Could not change the folder: %1$s</string>
 
     <string name="dialog_confirm_delete_title">Confirm deletion</string>
     <string name="dialog_confirm_delete_message">Do you want to delete this message?</string>
