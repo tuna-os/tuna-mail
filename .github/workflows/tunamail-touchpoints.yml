@@ -1,0 +1,43 @@
+---
+# Runs the touchpoint check (tools/tunamail/check-touchpoints.sh) on every pull request, so a
+# change that edits an upstream file not listed in tools/tunamail/touchpoints.txt fails before
+# it merges, not in the next nightly upstream sync. See docs/tunamail/MAINTAINING.md.
+name: Tuna Mail - Touchpoints
+
+on:
+  pull_request:
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tunamail-touchpoints-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  touchpoints:
+    name: Check the touchpoints
+    # Only on the fork; upstream has no touchpoints.
+    if: github.repository == 'tuna-os/tuna-mail'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      UPSTREAM: https://github.com/thunderbird/thunderbird-android.git
+
+    steps:
+      - name: Checkout the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream "$UPSTREAM"
+          git fetch --no-tags upstream main
+
+      - name: Test the touchpoint check
+        run: tools/tunamail/test-check-touchpoints.sh
+
+      - name: Check the touchpoints
+        run: tools/tunamail/check-touchpoints.sh
