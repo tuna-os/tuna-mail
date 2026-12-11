@@ -31,12 +31,12 @@ import java.nio.file.Files
 import java.util.Date
 import java.util.TimeZone
 import kotlinx.coroutines.test.runTest
+import net.thunderbird.components.core.outcome.Outcome
 import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.core.common.mail.Flag
 import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
 import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
-import net.thunderbird.legacy.logging.Log
 import net.thunderbird.protocols.imap.folder.attributeName
 import okio.Buffer
 import org.apache.james.mime4j.util.MimeUtil
@@ -71,7 +71,6 @@ class RealImapFolderTest {
 
     @Before
     fun setUp() {
-        Log.logger = TestLogger()
         tempDirectory = Files.createTempDirectory("RealImapFolderTest").toFile()
         BinaryTempFileBody.setTempDirectory(tempDirectory)
     }
@@ -384,7 +383,7 @@ class RealImapFolderTest {
     fun `moveMessages() with MOVE and UTF8=ACCEPT extensions`() {
         val folderNameCodec = FolderNameCodec()
         folderNameCodec.acceptUtf8Encoding = true
-        val sourceFolder = RealImapFolder(internalImapStore, testConnectionManager, "Folder", folderNameCodec)
+        val sourceFolder = createFolder("Folder", folderNameCodec = folderNameCodec)
         prepareImapFolderForOpen(OpenMode.READ_WRITE)
         imapConnection.stub {
             on { hasCapability(Capabilities.MOVE) } doReturn true
@@ -1168,7 +1167,7 @@ class RealImapFolderTest {
         val part = createPlainTextPart("1.1")
         setupSingleFetchResponseToCallback()
 
-        folder.fetchPart(message, part, DefaultBodyFactory(), MAX_DOWNLOAD_SIZE)
+        folder.fetchPart(message, part, DefaultBodyFactory(TestLogger()), MAX_DOWNLOAD_SIZE)
 
         val bodyArgumentCaptor = argumentCaptor<Body>()
         verify(part).body = bodyArgumentCaptor.capture()
@@ -1710,11 +1709,13 @@ class RealImapFolderTest {
         connectionManager = connectionManager,
         serverId = folderName,
         folderNameCodec = folderNameCodec,
+        logger = TestLogger(),
     )
 
     private fun createImapMessage(uid: String): ImapMessage {
         return mock {
             on { this.uid } doReturn uid
+            on { calculateSize() } doReturn Outcome.success(0L)
         }
     }
 

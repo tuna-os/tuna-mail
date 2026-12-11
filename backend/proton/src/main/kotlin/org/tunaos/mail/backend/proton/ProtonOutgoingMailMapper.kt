@@ -9,6 +9,7 @@ import com.fsck.k9.mail.internet.MessageExtractor
 import com.fsck.k9.mail.internet.MimeParameterDecoder
 import com.fsck.k9.mail.internet.MimeUtility
 import net.thunderbird.core.common.exception.MessagingException
+import net.thunderbird.legacy.logging.Log
 import org.tunaos.proton.ProtonDelivery
 import org.tunaos.proton.ProtonDraft
 import org.tunaos.proton.ProtonMailbox
@@ -24,6 +25,8 @@ import org.tunaos.proton.ProtonOutgoingMail
  * do: end-to-end encrypted to Proton and PGP recipients, TLS to everyone else.
  */
 internal object ProtonOutgoingMailMapper {
+    private val messageExtractor = MessageExtractor(Log)
+
     fun map(message: Message): ProtonOutgoingMail {
         val from = message.from?.firstOrNull()
             ?: throw MessagingException("Message has no From address", true)
@@ -83,8 +86,8 @@ internal object ProtonOutgoingMailMapper {
             when {
                 body is Multipart -> body.bodyParts.forEach(::collect)
                 part.isAttachment() -> attachments += part.toAttachment()
-                part.isMimeType("text/html") && html == null -> html = MessageExtractor.getTextFromPart(part)
-                part.isMimeType("text/plain") && text == null -> text = MessageExtractor.getTextFromPart(part)
+                part.isMimeType("text/html") && html == null -> html = messageExtractor.getTextFromPart(part)
+                part.isMimeType("text/plain") && text == null -> text = messageExtractor.getTextFromPart(part)
                 part.isMimeType("text/*") -> Unit
                 else -> attachments += part.toAttachment()
             }

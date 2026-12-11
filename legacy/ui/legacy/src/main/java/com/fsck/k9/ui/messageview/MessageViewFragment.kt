@@ -36,7 +36,6 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.setFragmentResultListener
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import app.k9mail.core.android.common.activity.CreateDocumentResultContract
 import app.k9mail.core.ui.legacy.designsystem.atom.icon.Icons
 import app.k9mail.legacy.message.controller.MessageReference
 import com.eygraber.uri.toKmpUri
@@ -78,13 +77,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.core.android.account.LegacyAccountManager
+import net.thunderbird.core.android.common.activity.CreateDocumentResultContract
 import net.thunderbird.core.common.mail.Flag
 import net.thunderbird.core.common.provider.AppNameProvider
 import net.thunderbird.core.featureflag.FeatureFlagProvider
 import net.thunderbird.core.featureflag.keys.GeneratedFeatureFlagKey
-import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.preference.GeneralSettingsManager
 import net.thunderbird.core.preference.interaction.InteractionSettings
 import net.thunderbird.core.ui.contract.mvi.observe
@@ -94,18 +94,17 @@ import net.thunderbird.core.ui.theme.manager.ThemeManager
 import net.thunderbird.feature.mail.folder.api.OutboxFolderManager
 import net.thunderbird.feature.mail.message.export.MessageExporter
 import net.thunderbird.feature.mail.message.export.MessageFileNameSuggester
+import net.thunderbird.feature.mail.message.reader.api.R as MessageReaderR
 import net.thunderbird.feature.mail.message.reader.api.domain.ReplyAction
 import net.thunderbird.feature.mail.message.reader.api.strategy.ReplyActionStrategy
 import net.thunderbird.feature.mail.message.reader.api.ui.MessageReaderViewContract
 import net.thunderbird.feature.mail.message.reader.api.ui.MessageReaderViewContract.Effect
 import net.thunderbird.feature.mail.message.reader.api.ui.MessageReaderViewContract.Event
 import net.thunderbird.feature.mail.message.reader.api.ui.bridge.MessageReaderBottomSheet
-import net.thunderbird.legacy.logging.Log
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.compose.koinInject
 import org.openintents.openpgp.util.OpenPgpIntentStarter
-import net.thunderbird.feature.mail.message.reader.api.R as MessageReaderR
 
 private const val TAG = "MessageViewFragment"
 
@@ -217,7 +216,7 @@ class MessageViewFragment :
             isActive = savedInstanceState.getBoolean(STATE_IS_ACTIVE)
         }
 
-        messageCryptoPresenter = MessageCryptoPresenter(messageCryptoMvpView)
+        messageCryptoPresenter = MessageCryptoPresenter(messageCryptoMvpView, logger)
         messageLoaderHelper = messageLoaderHelperFactory.createForMessageView(
             context = requireContext().applicationContext,
             loaderManager = loaderManager,
@@ -334,7 +333,7 @@ class MessageViewFragment :
     }
 
     private fun loadMessage(messageReference: MessageReference) {
-        Log.d(TAG, "MessageViewFragment displaying message %s", messageReference)
+        logger.debug(tag = TAG) { "MessageViewFragment displaying message $messageReference" }
 
         account = accountManager.findById(messageReference.accountId)
             ?: error("Account ${messageReference.accountId} not found")
@@ -1232,7 +1231,7 @@ class MessageViewFragment :
                     maskedRequestCode,
                 )
             } catch (e: SendIntentException) {
-                Log.e(TAG, e, "Irrecoverable error calling PendingIntent!")
+                logger.error(tag = TAG, throwable = e) { "Irrecoverable error calling PendingIntent!" }
             }
 
             return true

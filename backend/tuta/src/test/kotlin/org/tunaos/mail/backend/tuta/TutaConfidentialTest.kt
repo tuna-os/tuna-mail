@@ -192,7 +192,7 @@ class TutaConfidentialTest {
     }
 
     private fun parse(text: String): MimeMessage =
-        MimeMessage.parseMimeMessage(text.replace("\n", "\r\n").byteInputStream(), false)
+        MimeMessage.parseMimeMessage(text.replace("\n", "\r\n").byteInputStream(), false, TestLogger())
 
     private fun outgoing(confidential: String?): String = buildString {
         append("From: Alice <alice@tuta.com>\n")

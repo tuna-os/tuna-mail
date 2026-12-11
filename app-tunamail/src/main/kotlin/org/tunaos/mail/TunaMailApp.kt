@@ -2,6 +2,8 @@ package org.tunaos.mail
 
 import kotlinx.coroutines.CoroutineScope
 import net.thunderbird.app.common.FeatureFlagApplication
+import net.thunderbird.components.core.logging.Logger
+import net.thunderbird.legacy.logging.Log
 import org.koin.android.ext.android.get
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -14,10 +16,12 @@ class TunaMailApp : FeatureFlagApplication() {
     override val appVersion: String = BuildConfig.VERSION_NAME
     override val buildType: String = BuildConfig.BUILD_TYPE
 
-    override fun provideAppModule(): Module = appModule
+    override fun provideAppModule(): Module = appDiModule
 
     override fun onCreate() {
         super.onCreate()
+        // The Tuta and Proton modules still log through the legacy Log, which upstream no longer initializes.
+        Log.logger = get<Logger>()
         // Revoke and delete the sessions of removed Tuta and Proton accounts.
         get<TunaAccountCleaner>().start(get<CoroutineScope>(named("AppCoroutineScope")))
     }

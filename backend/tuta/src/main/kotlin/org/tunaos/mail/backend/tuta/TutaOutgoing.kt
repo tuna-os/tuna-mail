@@ -9,6 +9,7 @@ import com.fsck.k9.mail.internet.MessageExtractor
 import com.fsck.k9.mail.internet.MimeParameterDecoder
 import com.fsck.k9.mail.internet.MimeUtility
 import net.thunderbird.core.common.exception.MessagingException
+import net.thunderbird.legacy.logging.Log
 import org.tunaos.tuta.DraftRequest
 import org.tunaos.tuta.MailThread
 import org.tunaos.tuta.OutgoingAttachment
@@ -77,6 +78,8 @@ internal data class TutaOutgoing(
     companion object {
         private const val FORWARD_PREFIX = "fwd:"
 
+        private val messageExtractor = MessageExtractor(Log)
+
         fun from(message: Message): TutaOutgoing {
             val from = message.from?.firstOrNull() ?: throw MessagingException("Message has no sender", true)
             val content = Content().also { it.collect(message) }
@@ -140,10 +143,10 @@ internal data class TutaOutgoing(
             when {
                 !isAttachment && mimeType == "text/html" && html == null ->
                     html =
-                        MessageExtractor.getTextFromPart(part)
+                        messageExtractor.getTextFromPart(part)
 
                 !isAttachment && mimeType == "text/plain" && plain == null ->
-                    plain = MessageExtractor.getTextFromPart(part)
+                    plain = messageExtractor.getTextFromPart(part)
 
                 else -> attachments += part.toAttachment(mimeType)
             }
