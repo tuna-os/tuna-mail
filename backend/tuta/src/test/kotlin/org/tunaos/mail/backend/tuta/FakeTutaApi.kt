@@ -227,6 +227,10 @@ class FakeSessionSource(var session: String? = SESSION_JSON) : TutaSessionSource
 
     override fun current(): String? = session
 
+    override fun save(session: String) {
+        this.session = session
+    }
+
     override fun invalidate() {
         isInvalidated = true
         session = null
