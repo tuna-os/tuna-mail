@@ -107,9 +107,14 @@ tunaSdks.forEach(::fetchTunaSdk)
 
 dependencyResolutionManagement {
     repositories {
-        maven(url = tunaMavenDirectory.toURI()) {
-            name = "tunaSdks"
-            mavenContent {
+        // The SDK groups are served by the pinned local directory only.
+        exclusiveContent {
+            forRepository {
+                maven(url = tunaMavenDirectory.toURI()) {
+                    name = "tunaSdks"
+                }
+            }
+            filter {
                 includeGroup("org.tunaos.tuta")
                 includeGroup("org.tunaos.proton")
             }
