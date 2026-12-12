@@ -262,11 +262,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.target.outputs.tag }}
           VERSION: ${{ steps.apks.outputs.version }}
+          HAS_GOOGLE_OAUTH: ${{ (vars.TUNAMAIL_GOOGLE_CLIENT_ID || secrets.TUNAMAIL_GOOGLE_CLIENT_ID) && 'true' || 'false' }}
+          HAS_MICROSOFT_OAUTH: ${{ (vars.TUNAMAIL_MICROSOFT_CLIENT_ID || secrets.TUNAMAIL_MICROSOFT_CLIENT_ID) && 'true' || 'false' }}
         run: |
           source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$TAG"
           # The prebuilt Tuta and Proton SDKs the build links, as pinned in the settings plugin.
           sdks=$(grep -o 'https://github.com/tuna-os/[A-Za-z0-9_.-]*/releases/download/v[A-Za-z0-9_.-]*' \
             tools/tunamail/tunamail.settings.gradle.kts | sed 's|/releases/download/|/tree/|')
+          missing_oauth=""
+          if [ "$HAS_GOOGLE_OAUTH" != "true" ] && [ "$HAS_MICROSOFT_OAUTH" != "true" ]; then
+            missing_oauth="Gmail and Microsoft 365"
+          elif [ "$HAS_GOOGLE_OAUTH" != "true" ]; then
+            missing_oauth="Gmail"
+          elif [ "$HAS_MICROSOFT_OAUTH" != "true" ]; then
+            missing_oauth="Microsoft 365"
+          fi
           {
             echo "Tuna Mail $VERSION for Android."
             echo
@@ -276,6 +286,10 @@ jobs:
             echo "Both are signed with the Tuna Mail release key, certificate SHA-256"
             echo "\`$RELEASE_CERT_SHA256\`"
             echo "(check with \`apksigner verify --print-certs\`), and listed in \`SHA256SUMS\`."
+            if [ -n "$missing_oauth" ]; then
+              echo
+              echo "This build ships without $missing_oauth OAuth sign-in (OAuth client registrations are not configured yet; account setup falls back to password sign-in)."
+            fi
             echo
             echo "Tuna Mail links the GPL-3.0-or-later Tuta and Proton SDKs, so these builds are"
             echo "distributed under GPL-3.0-or-later. Source: $source (also the source archives"
