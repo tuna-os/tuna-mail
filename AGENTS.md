@@ -275,3 +275,4 @@ running a parallel one. Canonical guidance:
 - Security-sensitive work (auth, crypto, canonicalisation,
   account-recovery, sec-check findings) stays human-gated: shape the
   issue, flag the risk, and stop.
+
