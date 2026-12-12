@@ -45,6 +45,18 @@ class TutaComposeState(
     }
 
     /**
+     * The composer now sends from this state's account instead of [previous]'s, another Tuta account. The choice is
+     * the message's, so it comes along as [previous] had it; starting from this account's own would send a message
+     * the user marked confidential as ordinary mail. The passwords do not come along: this account is asked about
+     * the recipients, and the user for their passwords, before the send.
+     */
+    fun follow(previous: TutaComposeState) {
+        isConfidential = previous.isConfidential
+        isChosen = previous.isChosen
+        onChoice(isConfidential, isChosen)
+    }
+
+    /**
      * Takes in what the account's `contact_passwords` said about [asked] (see [TutaRecipientReach.adopt]). The password
      * a contact keeps fills in only one not typed yet.
      */

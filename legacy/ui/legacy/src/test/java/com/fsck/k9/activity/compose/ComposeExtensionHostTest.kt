@@ -25,11 +25,17 @@ class ComposeExtensionHostTest : K9RobolectricTest() {
     private val activity = Robolectric.buildActivity(FragmentActivity::class.java).get()
     private val withOptions = FakeLegacyAccount.create(id = AccountIdFactory.create(), email = "a@example.com")
     private val without = FakeLegacyAccount.create(id = AccountIdFactory.create(), email = "b@example.com")
+    private val withOtherOptions = FakeLegacyAccount.create(id = AccountIdFactory.create(), email = "c@example.com")
     private val options = RecordingOptions()
+    private val otherOptions = RecordingOptions()
     private val asked = mutableListOf<String>()
     private val extension = ComposeExtension { _, accountUuid ->
         asked += accountUuid
-        options.takeIf { accountUuid == withOptions.id.toString() }
+        when (accountUuid) {
+            withOptions.id.toString() -> options
+            withOtherOptions.id.toString() -> otherOptions
+            else -> null
+        }
     }
 
     @Test
@@ -102,10 +108,40 @@ class ComposeExtensionHostTest : K9RobolectricTest() {
         assertThat(menu.findItem(ITEM_ID)).isNotNull()
     }
 
+    @Test
+    fun `the options the composer leaves are told which options follow them`() {
+        val host = ComposeExtensionHost(activity) { listOf(extension) }
+
+        host.onAccountChanged(withOptions)
+        host.onAccountChanged(withOptions)
+        assertThat(options.leftFor).isEmpty()
+
+        host.onAccountChanged(withOtherOptions)
+        assertThat(options.leftFor).containsExactly(otherOptions)
+
+        host.onAccountChanged(without)
+        assertThat(otherOptions.leftFor).containsExactly(null)
+
+        host.onAccountChanged(withOptions)
+        assertThat(options.leftFor).containsExactly(otherOptions)
+    }
+
+    @Test
+    fun `a message built after the account changed tells the options left first`() {
+        val host = ComposeExtensionHost(activity) { listOf(extension) }
+        host.onPrepareOptionsMenu(RoboMenu(), withOptions)
+
+        host.onMessageBuilt(withOtherOptions, message(), isDraft = false)
+
+        assertThat(options.leftFor).containsExactly(otherOptions)
+        assertThat(otherOptions.builtMessageIds).containsExactly(MESSAGE_ID)
+    }
+
     private fun message() = MimeMessage().apply { messageId = MESSAGE_ID }
 
     private class RecordingOptions : ComposeOptions {
         val builtMessageIds = mutableListOf<String>()
+        val leftFor = mutableListOf<ComposeOptions?>()
         var openedDraftValue: String? = null
 
         override fun onPrepareOptionsMenu(menu: Menu) {
@@ -123,6 +159,10 @@ class ComposeExtensionHostTest : K9RobolectricTest() {
 
         override fun onDraftOpened(header: (name: String) -> String?) {
             openedDraftValue = header(HEADER)
+        }
+
+        override fun onAccountLeft(next: ComposeOptions?) {
+            leftFor += next
         }
     }
 

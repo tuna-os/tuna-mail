@@ -168,6 +168,18 @@ private class TutaComposeOptions(
         state.onDraftOpened(header(TUTA_CONFIDENTIAL_HEADER))
     }
 
+    /**
+     * Another Tuta account keeps the message's choice. Any other account cannot send confidential mail, so the user
+     * is told that a message marked confidential no longer is.
+     */
+    override fun onAccountLeft(next: ComposeOptions?) {
+        if (next is TutaComposeOptions) {
+            next.state.follow(state)
+        } else if (state.isConfidential) {
+            Toast.makeText(activity, R.string.tuta_compose_confidential_left, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun lookUp(addresses: List<String>, send: Runnable) {
         if (viewModel.isLookingUp) return
         viewModel.isLookingUp = true

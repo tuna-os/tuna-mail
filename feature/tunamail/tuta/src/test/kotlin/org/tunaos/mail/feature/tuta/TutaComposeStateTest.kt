@@ -127,6 +127,44 @@ class TutaComposeStateTest {
     }
 
     @Test
+    fun `the choice follows the message to another Tuta account, the passwords do not`() {
+        state.setConfidential(true)
+        state.adopt(listOf(OUTSIDE), listOf(external(OUTSIDE)))
+        state.setPassword(OUTSIDE, "Typed-Pass-1")
+        state.confirm(listOf(OUTSIDE))
+        val other = TutaComposeState()
+
+        other.follow(state)
+
+        assertThat(other.isConfidential).isTrue()
+        assertThat(other.headers()).isEqualTo(mapOf(TUTA_CONFIDENTIAL_HEADER to "yes"))
+        assertThat(other.check(listOf(OUTSIDE))).isEqualTo(SendCheck.Lookup(listOf(OUTSIDE)))
+        assertThat(other.password(OUTSIDE)).isEqualTo("")
+    }
+
+    @Test
+    fun `a choice that followed the message is the user's, so a draft opened after it does not undo it`() {
+        state.setConfidential(true)
+        val other = TutaComposeState()
+
+        other.follow(state)
+        other.onDraftOpened("no")
+
+        assertThat(other.isConfidential).isTrue()
+    }
+
+    @Test
+    fun `a message switched back to ordinary stays ordinary on the account it moves to`() {
+        val other = TutaComposeState().apply { setConfidential(true) }
+        state.setConfidential(false)
+
+        other.follow(state)
+
+        assertThat(other.isConfidential).isFalse()
+        assertThat(other.check(listOf(OUTSIDE))).isEqualTo(SendCheck.Ready)
+    }
+
+    @Test
     fun `headers and the printed state never hold a password`() {
         state.setConfidential(true)
         state.setPassword(OUTSIDE, "Secret-Pass-9")

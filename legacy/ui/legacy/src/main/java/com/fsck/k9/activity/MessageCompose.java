@@ -1138,6 +1138,7 @@ public class MessageCompose extends BaseActivity implements OnClickListener,
             // that doesn't have this setting checked.
             recipientPresenter.onSwitchAccount(this.account);
             quotedMessagePresenter.onSwitchAccount(this.account);
+            composeExtensions.onAccountChanged(this.account);
 
             // not sure how to handle mFolder, mSourceMessage?
         }
