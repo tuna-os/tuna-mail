@@ -251,7 +251,7 @@ class MessagingController internal constructor(
         }
     }
 
-    private fun getFolderServerId(accountId: AccountId, folderId: Long): String {
+    fun getFolderServerId(accountId: AccountId, folderId: Long): String {
         val messageStore = messageStoreManager.getMessageStore(accountId)
         return checkNotNull(messageStore.getFolderServerId(folderId)) { "Folder not found (ID: $folderId)" }
     }

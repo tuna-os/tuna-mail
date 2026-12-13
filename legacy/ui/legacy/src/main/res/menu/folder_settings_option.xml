@@ -10,4 +10,16 @@
         app:showAsAction="never"
         />
 
+    <item
+        android:id="@+id/rename_folder"
+        android:title="@string/folder_settings_rename_folder_action"
+        app:showAsAction="never"
+        />
+
+    <item
+        android:id="@+id/delete_folder"
+        android:title="@string/folder_settings_delete_folder_action"
+        app:showAsAction="never"
+        />
+
 </menu>
