@@ -15,6 +15,7 @@ import java.util.zip.ZipInputStream
 include(
     ":app-tunamail",
     ":backend:proton",
+    ":backend:tunafolders",
     ":backend:tunasession",
     ":backend:tuta",
     ":feature:tunamail:provider",
