@@ -6,8 +6,8 @@ import org.tunaos.proton.ProtonClient
 import org.tunaos.proton.ProtonDraft
 import org.tunaos.proton.ProtonDraftResult
 import org.tunaos.proton.ProtonEmptyResult
-import org.tunaos.proton.ProtonEvents
 import org.tunaos.proton.ProtonErrorCode
+import org.tunaos.proton.ProtonEvents
 import org.tunaos.proton.ProtonException
 import org.tunaos.proton.ProtonFolder
 import org.tunaos.proton.ProtonMessage
