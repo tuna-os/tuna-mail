@@ -16,7 +16,7 @@ feature/account/setup/src/main/kotlin/app/k9mail/feature/account/setup/domain/us
 feature/account/setup/src/main/kotlin/app/k9mail/feature/account/setup/ui/autodiscovery/AccountAutoDiscoveryViewModel.kt
 # - The app's extra AutoDiscoveries run ahead of the generic lookups, which may know a provider's domain only
 #   as an IMAP bridge.
-feature/account/setup/src/main/kotlin/app/k9mail/feature/account/setup/AccountSetupModule.kt
+feature/account/setup/src/main/kotlin/app/k9mail/feature/account/setup/FeatureAccountSetupDiModule.kt
 # - AccountSetupExtension (a new file beside it): account types whose sign-in the setup cannot validate get
 #   their own sign-in screens between the password step and the account options, and a manual setup can offer
 #   them before the IMAP/POP3 server settings (an address on a custom domain).

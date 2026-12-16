@@ -29,7 +29,7 @@ import org.tunaos.mail.backend.proton.FakeProtonApi.Companion.protonError
 import org.tunaos.mail.backend.proton.FakeProtonApi.Companion.protonEvents
 
 class ProtonBackendPusherTest {
-    private val storage = InMemoryBackendStorage()
+    private val storage = InMemoryBackendStorage(TestLogger())
     private val api = FakeProtonApi()
     private val callback = RecordingCallback()
     private val conditions = FakeConditions()
@@ -55,7 +55,7 @@ class ProtonBackendPusherTest {
 
     @Test
     fun `an Inbox change is pushed at once, other folders at the slower pace`() = runTest {
-        storage.folders["work"] = InMemoryBackendFolder("Work", FolderType.REGULAR).apply {
+        storage.folders["work"] = InMemoryBackendFolder("Work", FolderType.REGULAR, TestLogger()).apply {
             createMessages("m1" to "/message.eml")
         }
         var polls = 0

@@ -26,7 +26,6 @@ import net.thunderbird.app.common.feature.LoggerLifecycleObserver
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.components.core.logging.file.FileLogSink
 import net.thunderbird.core.ui.theme.manager.ThemeManager
-import net.thunderbird.legacy.logging.Log
 import org.koin.android.ext.android.inject
 import org.koin.core.module.Module
 import org.koin.core.qualifier.named
@@ -54,7 +53,6 @@ abstract class BaseApplication : Application(), WorkManagerConfiguration.Provide
 
         // Start Koin early so it is ready by the time content providers are initialized.
         DI.start(this, listOf(provideAppModule()))
-        Log.logger = logger
 
         super.attachBaseContext(base)
     }
@@ -109,7 +107,7 @@ abstract class BaseApplication : Application(), WorkManagerConfiguration.Provide
     }
 
     private fun updateConfigurationWithLocale(configuration: Configuration, locale: Locale) {
-        Log.d(TAG, "Updating application configuration with locale '$locale'")
+        logger.debug(tag = TAG) { "Updating application configuration with locale '$locale'" }
 
         val newConfiguration = Configuration(configuration).apply {
             currentLocale = locale
@@ -133,7 +131,7 @@ abstract class BaseApplication : Application(), WorkManagerConfiguration.Provide
         if (appLanguageManagerInitialized) {
             appLanguageManager.getOverrideLocale()?.let { overrideLocale ->
                 if (resources.configuration.currentLocale != overrideLocale) {
-                    Log.w(TAG, "Resources configuration was reset. Re-applying locale override.")
+                    logger.warn(tag = TAG) { "Resources configuration was reset. Re-applying locale override." }
                     appLanguageManager.applyOverrideLocale()
                     applyOverrideLocaleToConfiguration()
                 }

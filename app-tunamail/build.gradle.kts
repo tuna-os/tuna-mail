@@ -35,6 +35,13 @@ val testCoverageEnabled = providers
     .gradleProperty("testCoverageEnabled")
     .isPresent
 
+// The release workflow passes the version of the tag it builds; other builds get the default.
+val tunaVersionName = providers.gradleProperty("tunamail.versionName").getOrElse("0.1.0")
+val tunaVersionCode = tunaVersionName.split(".").map(String::toInt).let { (major, minor, patch) ->
+    require(minor in 0..99 && patch in 0..99) { "minor and patch of $tunaVersionName must be below 100" }
+    major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "org.tunaos.mail"
     ndkVersion = "28.2.13676358"
@@ -43,8 +50,8 @@ android {
         applicationId = brandApplicationId
         testApplicationId = "$brandApplicationId.tests"
 
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = tunaVersionCode
+        versionName = tunaVersionName
 
         buildConfigField("String", "CLIENT_INFO_APP_NAME", "\"$brandAppName\"")
         resValue("string", "app_name", brandAppName)
@@ -196,6 +203,7 @@ dependencies {
     implementation(projects.feature.mail.message.reader.api)
 
     implementation(projects.legacy.core)
+    implementation(projects.legacy.logging)
     implementation(projects.legacy.ui.legacy)
 
     implementation(projects.core.featureflag)
@@ -208,7 +216,7 @@ dependencies {
     implementation(projects.feature.migration.launcher.noop)
     implementation(projects.feature.onboarding.migration.noop)
     implementation(projects.feature.thundermail.api)
-    implementation(projects.feature.thundermail.k9mail)
+    implementation(projects.feature.thundermail.internal)
     implementation(projects.feature.telemetry.noop)
 
     implementation(projects.feature.widget.messageList)
@@ -226,15 +234,19 @@ dependencies {
     debugImplementation(projects.backend.demo)
     debugImplementation(projects.feature.autodiscovery.demo)
 
-    // Required for DependencyInjectionTest
+    // Required for AppDiModuleTest
     testImplementation(projects.feature.account.api)
     testImplementation(projects.feature.account.common)
-    testImplementation(projects.feature.thundermail.internal.common)
+    testImplementation(projects.feature.thundermail.internal)
     testImplementation(projects.plugins.openpgpApiLib.openpgpApi)
     testImplementation(projects.feature.changelog.api)
     testImplementation(projects.feature.changelog.internal)
 
     testImplementation(libs.appauth)
+
+    // Required for ExportedProvidersTest
+    testImplementation(projects.core.android.testing)
+    testImplementation(libs.androidx.test.core)
 }
 
 codeCoverage {

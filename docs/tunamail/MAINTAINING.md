@@ -77,6 +77,8 @@ and no Tuna Mail app. If it would, it goes upstream.
   `feature:telemetry:noop`, `feature:funding:noop`, `feature:migration:launcher:noop`,
   `feature:onboarding:migration:noop` and the empty `feature:thundermail:k9mail` module, binds a
   `FundingSettings` that never reminds, and ships no Thundermail OAuth configuration.
+  Upstream's migration `SettingsProvider` (which `app-common` brings in) is removed in
+  `app-tunamail`'s manifest; `ExportedProvidersTest` checks that no content provider is exported.
 - **Feature flags:** the flag catalog knows only the apps `k9` and `thunderbird`, so
   `TunaMailApp.appName` reports `k9` and Tuna Mail follows K-9 Mail's catalog overrides. Flags Tuna
   Mail must not follow are pinned by `TunaMailFeatureFlagProvider`, bound in the evaluator's
@@ -192,7 +194,15 @@ for that run and throws away. It exercises the same steps, and its APKs are sign
 install trusts: they cannot update an installed release, and a release cannot update them. A dry
 run stops if it can read a keystore secret, because that means a copy is a repository secret.
 
-1. Set `versionName` (and raise `versionCode`) in `app-tunamail/build.gradle.kts` on `main`.
+Releases after the first are automatic:
+[`tunamail-auto-release.yml`](../../.github/workflows/tunamail-auto-release.yml) runs weekly and,
+if the app changed since the last `tunamail-v*` tag, tags the next patch version and starts the
+release, which then waits for approval. The version comes from the tag, and `versionCode` is derived
+from it (`major * 10000 + minor * 100 + patch`).
+
+To release by hand (the first release, or a new minor or major version):
+
+1. For a version other than the default in `app-tunamail/build.gradle.kts`, only the tag is needed.
 2. Dry run: **Actions → Tuna Mail - Release → Run workflow** with `ref` set to `main` (or
    `gh workflow run tunamail-release.yml -f ref=main`). It needs no approval. It builds, signs with
    the run's own key and checks the APKs, uploads them as the workflow artifact
