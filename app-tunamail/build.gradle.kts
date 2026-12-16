@@ -35,6 +35,13 @@ val testCoverageEnabled = providers
     .gradleProperty("testCoverageEnabled")
     .isPresent
 
+// The release workflow passes the version of the tag it builds; other builds get the default.
+val tunaVersionName = providers.gradleProperty("tunamail.versionName").getOrElse("0.1.0")
+val tunaVersionCode = tunaVersionName.split(".").map(String::toInt).let { (major, minor, patch) ->
+    require(minor in 0..99 && patch in 0..99) { "minor and patch of $tunaVersionName must be below 100" }
+    major * 10_000 + minor * 100 + patch
+}
+
 android {
     namespace = "org.tunaos.mail"
     ndkVersion = "28.2.13676358"
@@ -43,8 +50,8 @@ android {
         applicationId = brandApplicationId
         testApplicationId = "$brandApplicationId.tests"
 
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = tunaVersionCode
+        versionName = tunaVersionName
 
         buildConfigField("String", "CLIENT_INFO_APP_NAME", "\"$brandAppName\"")
         resValue("string", "app_name", brandAppName)

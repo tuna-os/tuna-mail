@@ -192,7 +192,15 @@ for that run and throws away. It exercises the same steps, and its APKs are sign
 install trusts: they cannot update an installed release, and a release cannot update them. A dry
 run stops if it can read a keystore secret, because that means a copy is a repository secret.
 
-1. Set `versionName` (and raise `versionCode`) in `app-tunamail/build.gradle.kts` on `main`.
+Releases after the first are automatic:
+[`tunamail-auto-release.yml`](../../.github/workflows/tunamail-auto-release.yml) runs weekly and,
+if the app changed since the last `tunamail-v*` tag, tags the next patch version and starts the
+release, which then waits for approval. The version comes from the tag, and `versionCode` is derived
+from it (`major * 10000 + minor * 100 + patch`).
+
+To release by hand (the first release, or a new minor or major version):
+
+1. For a version other than the default in `app-tunamail/build.gradle.kts`, only the tag is needed.
 2. Dry run: **Actions → Tuna Mail - Release → Run workflow** with `ref` set to `main` (or
    `gh workflow run tunamail-release.yml -f ref=main`). It needs no approval. It builds, signs with
    the run's own key and checks the APKs, uploads them as the workflow artifact
