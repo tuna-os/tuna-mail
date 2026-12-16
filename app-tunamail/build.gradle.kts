@@ -235,6 +235,9 @@ dependencies {
     testImplementation(projects.feature.changelog.internal)
 
     testImplementation(libs.appauth)
+
+    // Required for ExportedProvidersTest
+    testImplementation(projects.core.android.testing)
 }
 
 codeCoverage {

@@ -27,6 +27,12 @@
             android:theme="@style/Theme.TunaMail.DayNight.Dialog.Translucent"
             />
 
+        <!-- Tuna Mail has no migration to or from K-9 Mail or Thunderbird, so upstream's migration provider is left out. -->
+        <provider
+            android:name="app.k9mail.feature.migration.provider.SettingsProvider"
+            tools:node="remove"
+            />
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
