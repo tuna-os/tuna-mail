@@ -1,6 +1,6 @@
 package org.tunaos.mail.provider
 
-import app.k9mail.core.android.common.provider.NotificationIconResourceProvider
+import net.thunderbird.core.android.common.provider.NotificationIconResourceProvider
 import org.tunaos.mail.R
 
 class TunaMailNotificationIconProvider : NotificationIconResourceProvider {

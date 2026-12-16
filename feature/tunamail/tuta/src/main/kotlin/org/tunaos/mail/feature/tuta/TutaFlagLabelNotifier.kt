@@ -9,7 +9,7 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import app.k9mail.core.android.common.provider.NotificationIconResourceProvider
+import net.thunderbird.core.android.common.provider.NotificationIconResourceProvider
 import net.thunderbird.feature.account.AccountId
 
 /**

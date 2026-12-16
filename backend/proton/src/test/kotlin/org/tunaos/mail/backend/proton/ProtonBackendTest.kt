@@ -43,7 +43,7 @@ import org.tunaos.proton.ProtonMessage
 import org.tunaos.proton.ProtonSyncChanges
 
 class ProtonBackendTest {
-    private val storage = InMemoryBackendStorage()
+    private val storage = InMemoryBackendStorage(TestLogger())
     private val api = FakeProtonApi()
     private val backend = ProtonBackend(storage, api)
     private val listener = RecordingSyncListener()
@@ -603,7 +603,7 @@ class ProtonBackendTest {
     }
 
     private fun createInbox(visibleLimit: Int = 25): InMemoryBackendFolder {
-        storage.folders[INBOX] = InMemoryBackendFolder("Inbox", FolderType.INBOX)
+        storage.folders[INBOX] = InMemoryBackendFolder("Inbox", FolderType.INBOX, TestLogger())
         return storage.getFolder(INBOX).also { it.visibleLimit = visibleLimit }
     }
 

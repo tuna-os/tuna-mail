@@ -196,6 +196,7 @@ dependencies {
     implementation(projects.feature.mail.message.reader.api)
 
     implementation(projects.legacy.core)
+    implementation(projects.legacy.logging)
     implementation(projects.legacy.ui.legacy)
 
     implementation(projects.core.featureflag)
@@ -208,7 +209,7 @@ dependencies {
     implementation(projects.feature.migration.launcher.noop)
     implementation(projects.feature.onboarding.migration.noop)
     implementation(projects.feature.thundermail.api)
-    implementation(projects.feature.thundermail.k9mail)
+    implementation(projects.feature.thundermail.internal)
     implementation(projects.feature.telemetry.noop)
 
     implementation(projects.feature.widget.messageList)
@@ -226,10 +227,10 @@ dependencies {
     debugImplementation(projects.backend.demo)
     debugImplementation(projects.feature.autodiscovery.demo)
 
-    // Required for DependencyInjectionTest
+    // Required for AppDiModuleTest
     testImplementation(projects.feature.account.api)
     testImplementation(projects.feature.account.common)
-    testImplementation(projects.feature.thundermail.internal.common)
+    testImplementation(projects.feature.thundermail.internal)
     testImplementation(projects.plugins.openpgpApiLib.openpgpApi)
     testImplementation(projects.feature.changelog.api)
     testImplementation(projects.feature.changelog.internal)

@@ -12,6 +12,7 @@ import com.fsck.k9.mail.internet.BinaryTempFileBody
 import com.fsck.k9.mail.internet.MessageExtractor
 import com.fsck.k9.mail.internet.MimeUtility
 import java.io.File
+import net.thunderbird.components.core.logging.testing.TestLogger
 import org.junit.Before
 import org.junit.Test
 import org.tunaos.tuta.Address
@@ -19,6 +20,9 @@ import org.tunaos.tuta.Attachment
 import org.tunaos.tuta.Message
 
 class TutaMimeTest {
+    private val logger = TestLogger()
+    private val messageExtractor = MessageExtractor(logger)
+
     @Before
     fun setUp() {
         BinaryTempFileBody.setTempDirectory(File(System.getProperty("java.io.tmpdir")))
@@ -36,7 +40,7 @@ class TutaMimeTest {
         assertThat(message.getRecipients(RecipientType.TO).map { it.address }).containsExactly("alice@tuta.com")
         assertThat(message.sentDate.time).isEqualTo(1_700_000_000_000)
         assertThat(message.mimeType).isEqualTo("text/html")
-        assertThat(MessageExtractor.getTextFromPart(message)).isEqualTo("<p>Hallo</p>")
+        assertThat(messageExtractor.getTextFromPart(message)).isEqualTo("<p>Hallo</p>")
     }
 
     @Test
@@ -61,7 +65,7 @@ class TutaMimeTest {
         assertThat(related.bodyParts[1].contentId).isEqualTo("logo")
 
         val pdf = mixed.bodyParts[1]
-        assertThat(MimeUtility.decodeBody(pdf.body).use { it.readBytes().decodeToString() }).isEqualTo("%PDF-")
+        assertThat(MimeUtility.decodeBody(pdf.body, logger).use { it.readBytes().decodeToString() }).isEqualTo("%PDF-")
         assertThat(pdf.disposition!!.contains("attachment")).isEqualTo(true)
     }
 
@@ -98,7 +102,7 @@ class TutaMimeTest {
         val message = TutaMime.fullMessage(TutaBackendTest.message(header, html = "<p>Hallo</p>"))
 
         assertThat(message.mimeType).isEqualTo("text/html")
-        assertThat(MessageExtractor.getTextFromPart(message)).isEqualTo("<p>Hallo</p>")
+        assertThat(messageExtractor.getTextFromPart(message)).isEqualTo("<p>Hallo</p>")
     }
 
     @Test
@@ -124,7 +128,7 @@ class TutaMimeTest {
         assertThat(message.from.single().personal).isEqualTo("Bob Not the body")
         assertThat(message.subject).isEqualTo("Subject m1")
         assertThat(message.mimeType).isEqualTo("text/html")
-        assertThat(MessageExtractor.getTextFromPart(message)).isEqualTo("<p>Hallo</p>")
+        assertThat(messageExtractor.getTextFromPart(message)).isEqualTo("<p>Hallo</p>")
     }
 
     @Test
@@ -137,7 +141,7 @@ class TutaMimeTest {
 
         assertThat(message.getRecipients(RecipientType.TO).map { it.address }).containsExactly("alice@tuta.com")
         assertThat(message.subject).isEqualTo("Subject m1")
-        assertThat(MessageExtractor.getTextFromPart(message)).isEqualTo("<p>Hallo</p>")
+        assertThat(messageExtractor.getTextFromPart(message)).isEqualTo("<p>Hallo</p>")
     }
 
     @Test

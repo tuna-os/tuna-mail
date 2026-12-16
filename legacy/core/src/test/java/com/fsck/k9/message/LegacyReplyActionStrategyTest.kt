@@ -9,9 +9,11 @@ import com.fsck.k9.FakeLegacyAccount
 import com.fsck.k9.helper.ReplyToParser
 import com.fsck.k9.mail.testing.message.buildMessage
 import kotlin.test.Test
+import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.core.android.account.Identity
 import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.feature.account.AccountIdFactory
+import net.thunderbird.feature.mail.message.reader.api.domain.ReplyAction
 
 private const val IDENTITY_EMAIL_ADDRESS = "myself@domain.example"
 
@@ -19,7 +21,7 @@ class LegacyReplyActionStrategyTest {
 
     private val accountId = AccountIdFactory.create()
     private val account = createAccount()
-    private val replyActionStrategy = LegacyReplyActionStrategy(ReplyToParser())
+    private val replyActionStrategy = LegacyReplyActionStrategy(ReplyToParser(TestLogger()))
 
     @Test
     fun `message sent to only our identity`() {
