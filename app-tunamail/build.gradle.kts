@@ -238,6 +238,7 @@ dependencies {
 
     // Required for ExportedProvidersTest
     testImplementation(projects.core.android.testing)
+    testImplementation(libs.androidx.test.core)
 }
 
 codeCoverage {

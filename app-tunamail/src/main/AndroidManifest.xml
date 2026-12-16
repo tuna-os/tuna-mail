@@ -31,6 +31,7 @@
         <provider
             android:name="app.k9mail.feature.migration.provider.SettingsProvider"
             tools:node="remove"
+            tools:ignore="MissingClass"
             />
 
         <provider
