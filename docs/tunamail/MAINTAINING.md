@@ -77,6 +77,8 @@ and no Tuna Mail app. If it would, it goes upstream.
   `feature:telemetry:noop`, `feature:funding:noop`, `feature:migration:launcher:noop`,
   `feature:onboarding:migration:noop` and the empty `feature:thundermail:k9mail` module, binds a
   `FundingSettings` that never reminds, and ships no Thundermail OAuth configuration.
+  Upstream's migration `SettingsProvider` (which `app-common` brings in) is removed in
+  `app-tunamail`'s manifest; `ExportedProvidersTest` checks that no content provider is exported.
 - **Feature flags:** the flag catalog knows only the apps `k9` and `thunderbird`, so
   `TunaMailApp.appName` reports `k9` and Tuna Mail follows K-9 Mail's catalog overrides. Flags Tuna
   Mail must not follow are pinned by `TunaMailFeatureFlagProvider`, bound in the evaluator's
