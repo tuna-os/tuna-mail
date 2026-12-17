@@ -48,7 +48,7 @@ internal object TutaMime {
             originalHeaders = message.headers,
         )
         // Only an opened mail has the server's result; a listing leaves `authStatus` empty.
-        senderCheckValue(message.header)?.let { appendHeader(SenderCheck.TUTA_HEADER, it) }
+        senderCheckValue(message.header)?.let { text.appendHeader(SenderCheck.TUTA_HEADER, it) }
         text.append("MIME-Version: 1.0").append(CRLF)
         text.appendBody(message)
         return parse(text.toString())
