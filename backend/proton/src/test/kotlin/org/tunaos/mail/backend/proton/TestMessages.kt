@@ -1,6 +1,7 @@
 package org.tunaos.mail.backend.proton
 
 import com.fsck.k9.mail.internet.MimeMessage
+import net.thunderbird.components.core.logging.testing.TestLogger
 
 object TestMessages {
     fun plainText(): MimeMessage = parse(
@@ -63,6 +64,6 @@ object TestMessages {
 
     private fun parse(text: String): MimeMessage {
         val crlf = text.trimIndent().replace("\n", "\r\n") + "\r\n"
-        return MimeMessage.parseMimeMessage(crlf.byteInputStream(), false)
+        return MimeMessage.parseMimeMessage(crlf.byteInputStream(), false, TestLogger())
     }
 }

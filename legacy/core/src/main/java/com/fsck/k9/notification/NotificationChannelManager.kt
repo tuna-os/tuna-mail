@@ -12,11 +12,11 @@ import java.util.concurrent.Executor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.core.android.account.LegacyAccountManager
 import net.thunderbird.feature.account.AccountId
 import net.thunderbird.feature.account.storage.profile.ProfileDto
-import net.thunderbird.legacy.logging.Log
 import net.thunderbird.feature.notification.NotificationLight
 import net.thunderbird.feature.notification.NotificationSettings
 
@@ -28,6 +28,7 @@ class NotificationChannelManager(
     private val notificationManager: NotificationManager,
     private val resourceProvider: NotificationResourceProvider,
     private val notificationLightDecoder: NotificationLightDecoder,
+    private val logger: Logger,
     coroutineScope: CoroutineScope,
 ) {
     val pushChannelId = "push"
@@ -76,7 +77,7 @@ class NotificationChannelManager(
     ) {
         for (account in accounts) {
             val groupId = account.id.toString()
-            val group = NotificationChannelGroup(groupId, account.profile.name)
+            val group = NotificationChannelGroup(groupId, account.name?.takeIf { it.isNotBlank() } ?: account.email)
 
             val channelMessages = getChannelMessages(account)
             val channelMiscellaneous = getChannelMiscellaneous(account.id, account.messagesNotificationChannelVersion)
@@ -176,9 +177,9 @@ class NotificationChannelManager(
     }
 
     @RequiresApi(Build.VERSION_CODES.O)
-    fun getNotificationConfiguration(accountId: AccountId, channelVersion: Int): NotificationConfiguration {
+    fun getNotificationConfiguration(accountId: AccountId, channelVersion: Int): NotificationConfiguration? {
         val channelId = getChannelIdFor(accountId, ChannelType.MESSAGES, channelVersion)
-        val notificationChannel = notificationManager.getNotificationChannel(channelId)
+        val notificationChannel = notificationManager.getNotificationChannel(channelId) ?: return null
 
         return NotificationConfiguration(
             sound = notificationChannel.sound,
@@ -196,7 +197,13 @@ class NotificationChannelManager(
         val oldChannelId = getChannelIdFor(account.id, ChannelType.MESSAGES, account.messagesNotificationChannelVersion)
         val oldNotificationChannel = notificationManager.getNotificationChannel(oldChannelId)
 
-        if (!oldNotificationChannel.matches(account)) {
+        if (oldNotificationChannel == null) {
+            // Nothing to copy from, so create the channel (and its group) from the account's settings.
+            logger.verbose(tag = TAG) {
+                "No NotificationChannel($oldChannelId) found. Creating it from the app's settings."
+            }
+            addChannelsForAccounts(notificationManager, listOf(account))
+        } else if (!oldNotificationChannel.matches(account)) {
             val newChannelVersion = account.messagesNotificationChannelVersion + 1
             val newChannelId = getMessagesChannelId(account.id, newChannelVersion)
             val channelName = resourceProvider.messagesChannelName
@@ -210,9 +217,9 @@ class NotificationChannelManager(
                 setPropertiesFrom(account.notificationSettings, account.profile)
             }
 
-            Log.v(TAG, "Recreating NotificationChannel(%s => %s)", oldChannelId, newChannelId)
-            Log.v(TAG, "Old NotificationChannel: %s", oldNotificationChannel)
-            Log.v(TAG, "New NotificationChannel: %s", newNotificationChannel)
+            logger.verbose(tag = TAG) { "Recreating NotificationChannel($oldChannelId => $newChannelId)" }
+            logger.verbose(tag = TAG) { "Old NotificationChannel: $oldNotificationChannel" }
+            logger.verbose(tag = TAG) { "New NotificationChannel: $newNotificationChannel" }
             notificationManager.createNotificationChannel(newNotificationChannel)
 
             // To avoid a race condition we first create the new NotificationChannel, point the Account to it,
@@ -221,7 +228,9 @@ class NotificationChannelManager(
 
             notificationManager.deleteNotificationChannel(oldChannelId)
         } else {
-            Log.v(TAG, "Not recreating NotificationChannel. The current one already matches the app's settings.")
+            logger.verbose(tag = TAG) {
+                "Not recreating NotificationChannel. The current one already matches the app's settings."
+            }
         }
     }
 
@@ -260,9 +269,7 @@ class NotificationChannelManager(
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun NotificationChannel.setPropertiesFrom(settings: NotificationSettings, profile: ProfileDto) {
-        if (settings.isRingEnabled) {
-            setSound(settings.ringtone?.toUri(), Notification.AUDIO_ATTRIBUTES_DEFAULT)
-        }
+        setSound(settings.ringtoneUri, Notification.AUDIO_ATTRIBUTES_DEFAULT)
 
         settings.light.toColor(profile.color)?.let { lightColor ->
             this.lightColor = lightColor

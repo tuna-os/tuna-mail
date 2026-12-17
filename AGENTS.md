@@ -135,7 +135,7 @@ Privacy is a core value of this project.
 
 Agents MUST:
 
-- Use `net.thunderbird.core.logging.Logger` via dependency injection
+- Use `net.thunderbird.components.core.logging.Logger` via dependency injection
 - NEVER log PII (Personally Identifiable Information)
 - NEVER log credentials, passwords, or authentication tokens
 - NEVER log message content or email addresses
@@ -275,3 +275,4 @@ running a parallel one. Canonical guidance:
 - Security-sensitive work (auth, crypto, canonicalisation,
   account-recovery, sec-check findings) stays human-gated: shape the
   issue, flag the risk, and stop.
+

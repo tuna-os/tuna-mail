@@ -41,4 +41,11 @@ interface ComposeOptions {
 
     /** A draft is opened for editing; [header] reads the first value of one of its headers. */
     fun onDraftOpened(header: (name: String) -> String?)
+
+    /**
+     * The composer now sends from another account, whose options are [next] (null when that account has none), and
+     * these options are left. A choice the user made in them for the message, not for the account, must not end
+     * unseen: hand it to [next] when [next] can keep it, and tell the user when it cannot.
+     */
+    fun onAccountLeft(next: ComposeOptions?) = Unit
 }

@@ -10,6 +10,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import kotlin.io.encoding.Base64
+import net.thunderbird.legacy.logging.Log
 import org.tunaos.tuta.Attachment
 import org.tunaos.tuta.MailHeader
 import org.tunaos.tuta.Message
@@ -65,7 +66,7 @@ internal object TutaMime {
     }
 
     private fun parse(text: String): MimeMessage {
-        return MimeMessage.parseMimeMessage(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)), false)
+        return MimeMessage.parseMimeMessage(ByteArrayInputStream(text.toByteArray(Charsets.UTF_8)), false, Log)
     }
 
     private fun StringBuilder.appendHeaders(

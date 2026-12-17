@@ -55,6 +55,16 @@ class TutaComposeViewModelTest {
     }
 
     @Test
+    fun `a restored composer keeps a choice that followed the message from another account`() {
+        state.follow(TutaComposeState().apply { setConfidential(true) })
+
+        val restored = restored()
+        restored.onDraftOpened("no")
+
+        assertThat(restored.isConfidential).isTrue()
+    }
+
+    @Test
     fun `the saved state holds the choice and no password, so a restored composer asks again`() {
         val contact = ContactPassword(address = OUTSIDE, external = true, password = "Stored-Pass-2")
         state.setConfidential(true)

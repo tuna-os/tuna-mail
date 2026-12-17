@@ -26,7 +26,8 @@ apksigner verify --print-certs tuna-mail-<versionName>-arm64-v8a.apk   # SHA-256
 
 ## Obtainium
 
-Obtainium installs and updates apps straight from GitHub releases. Add Tuna Mail with:
+Obtainium installs and updates apps straight from GitHub releases. [This link](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.tunaos.mail%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ftuna-os%2Ftuna-mail%22%2C%22author%22%3A%22tuna-os%22%2C%22name%22%3A%22Tuna%20Mail%22%2C%22additionalSettings%22%3A%22%7B%5C%22filterReleaseTitlesByRegEx%5C%22%3A%20%5C%22%5ETuna%20Mail%20%5C%22%2C%20%5C%22versionExtractionRegEx%5C%22%3A%20%5C%22%5B0-9%5D%2B%28%5C%5C%5C%5C.%5B0-9%5D%2B%29%2A%5C%22%2C%20%5C%22includePrereleases%5C%22%3A%20false%2C%20%5C%22autoApkFilterByArch%5C%22%3A%20true%7D%22%7D)
+adds Tuna Mail with the settings below already filled in. To add it by hand:
 
 |                   Setting                    |                            Value                             |
 |----------------------------------------------|--------------------------------------------------------------|
