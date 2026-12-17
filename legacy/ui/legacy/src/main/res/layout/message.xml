@@ -53,6 +53,19 @@ the 'message view theme' setting).
 
             </FrameLayout>
 
+            <TextView
+                android:id="@+id/sender_check_warning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorError"
+                android:visibility="gone"
+                tools:text="The sender could not be confirmed."
+                tools:visibility="visible"
+                />
+
             <Space
                 android:id="@+id/line_of_death"
                 android:layout_width="match_parent"

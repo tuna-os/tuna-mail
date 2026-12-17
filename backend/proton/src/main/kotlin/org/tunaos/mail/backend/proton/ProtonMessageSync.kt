@@ -6,6 +6,7 @@ import com.fsck.k9.backend.api.BackendStorage
 import com.fsck.k9.backend.api.SyncConfig
 import com.fsck.k9.backend.api.SyncListener
 import com.fsck.k9.mail.MessageDownloadState
+import com.fsck.k9.mail.SenderCheck
 import com.fsck.k9.mail.internet.MimeMessage
 import java.util.Date
 import kotlinx.coroutines.runBlocking
@@ -224,5 +225,22 @@ internal fun ProtonMailHeader.toMimeMessage(mime: ByteArray): MimeMessage {
     message.setInternalDate(Date(dateMs))
     for ((flag, isSet) in flags()) message.setFlag(flag, isSet)
     if (isDraft) message.setFlag(Flag.DRAFT, true)
+    // The MIME is the sender's own, so a copy of the app's header it arrived with is the sender's claim, not Proton's.
+    SenderCheck.HEADERS.forEach { message.removeHeader(it) }
+    senderCheckValue()?.let { message.addHeader(SenderCheck.PROTON_HEADER, it) }
     return message
+}
+
+/**
+ * What Proton's server said about the sender, from the flags it set: a phishing flag not overruled by `ham_manual`, or
+ * a DMARC failure. `spf_fail` or `dkim_fail` alone are not a warning, DMARC is the verdict.
+ */
+internal fun ProtonMailHeader.senderCheckValue(): String? {
+    val checks = senderChecks.toSet()
+    val findings = buildList {
+        val phishing = "phishing_auto" in checks || "phishing_manual" in checks
+        if (phishing && "ham_manual" !in checks) add(SenderCheck.Finding.PHISHING)
+        if ("dmarc_fail" in checks) add(SenderCheck.Finding.SENDER_UNCONFIRMED)
+    }
+    return SenderCheck.encode(findings)
 }

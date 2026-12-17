@@ -1,6 +1,7 @@
 package org.tunaos.mail.backend.tuta
 
 import com.fsck.k9.mail.Address
+import com.fsck.k9.mail.SenderCheck
 import com.fsck.k9.mail.internet.MimeHeaderEncoder
 import com.fsck.k9.mail.internet.MimeMessage
 import com.fsck.k9.mail.internet.MimeParameterEncoder
@@ -46,6 +47,8 @@ internal object TutaMime {
             replyTo = message.replyTo,
             originalHeaders = message.headers,
         )
+        // Only an opened mail has the server's result; a listing leaves `authStatus` empty.
+        senderCheckValue(message.header)?.let { text.appendHeader(SenderCheck.TUTA_HEADER, it) }
         text.append("MIME-Version: 1.0").append(CRLF)
         text.appendBody(message)
         return parse(text.toString())
@@ -88,6 +91,24 @@ internal object TutaMime {
         }
         // A draft opens in the composer as confidential as it was saved.
         appendHeader(TUTA_CONFIDENTIAL_HEADER, confidentialHeaderValue(header.confidential))
+    }
+
+    /**
+     * What Tuta said about the sender: `authStatus` 1 (hard fail), 3 (invalid From) and 4 (missing From) leave the
+     * sender unconfirmed, 2 (soft fail) is the milder case; `encryptionAuthStatus` 2 (key is not the sender's) and 5
+     * (RSA although the sender has TutaCrypt keys) mean the encryption does not confirm the sender.
+     */
+    internal fun senderCheckValue(header: MailHeader): String? {
+        val findings = buildList {
+            when (header.authStatus) {
+                1, 3, 4 -> add(SenderCheck.Finding.SENDER_UNCONFIRMED)
+                2 -> add(SenderCheck.Finding.SENDER_DOUBTFUL)
+            }
+            when (header.encryptionAuthStatus) {
+                2, 5 -> add(SenderCheck.Finding.ENCRYPTION_UNCONFIRMED)
+            }
+        }
+        return SenderCheck.encode(findings, header.envelopeSender)
     }
 
     private fun StringBuilder.appendHeader(name: String, value: String) {
