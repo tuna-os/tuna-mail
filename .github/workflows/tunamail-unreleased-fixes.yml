@@ -1,0 +1,80 @@
+name: Tuna Mail - Unreleased fixes
+
+# Fails when a security fix has been on main for more than 7 days and no Tuna Mail release
+# carries it.
+#
+# A release is a tunamail-v<versionName> tag that a maintainer pushes by hand
+# (tunamail-release.yml then builds, signs and publishes it; docs/tunamail/MAINTAINING.md,
+# "Releasing"). Between tags a merged security fix reaches nobody who installs a published APK,
+# and nothing says that a tag is due. This check is the reminder. It reads commit titles and
+# tags, runs nothing from the tree, and releases nothing.
+#
+# The daily upstream merge counts too: upstream titles its security fixes fix(security), and a
+# fix that reached main through the merge is in no Tuna Mail release until the next tag.
+#
+# Until the first tunamail-v* tag there is no published build, so no fix is waiting for one and
+# the check passes with a line that says so.
+#
+# The script and its tests live in tuna-os/gtk-office-suite (tools/release), where the check
+# was accepted for every publishing repository (tuna-os/gtk-office-suite#2808). It is fetched at
+# a pinned commit; move the pin by hand when the script changes there.
+
+on:
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tunamail-unreleased-fixes
+  cancel-in-progress: true
+
+jobs:
+  unreleased-fixes:
+    name: Security fixes waiting for a Tuna Mail release
+    # Only on the fork; upstream has no Tuna Mail and no tunamail-v* tags.
+    if: github.repository == 'tuna-os/tuna-mail'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # reads the history and the tags; no write scope, no secret
+
+    steps:
+      - name: Checkout the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # The check reads the history and the tags; it refuses a shallow clone.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the release check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tuna-os/gtk-office-suite
+          ref: b0bff11b87e0166f70fcdc1d56ae620f90258675
+          path: .release-check
+          sparse-checkout: tools/release
+          persist-credentials: false
+
+      - name: Fail when a merged security fix has waited over 7 days for a release
+        # A fix counts when its title starts with fix(security), or starts with fix, deps or
+        # build and names an advisory (GHSA-, CVE-).
+        #
+        # The APK is built from the whole tree, so every path counts except the ones a Tuna Mail
+        # release never ships: workflows, documentation and the two upstream apps.
+        run: |
+          # Asked of the repository, not of this clone: a clone that is missing its tags must
+          # not read as "no release yet". The script below fails when it cannot find the tag.
+          released=$(git ls-remote --tags origin 'refs/tags/tunamail-v*')
+          if [ -z "$released" ]; then
+            echo "No tunamail-v* tag exists yet. Nothing is published, so no fix is waiting for a release."
+            exit 0
+          fi
+          python3 .release-check/tools/release/check_unreleased_security_fixes.py \
+            --tag-pattern 'tunamail-v*' \
+            --subject '^(fix\(security\)|(fix|deps|build)(\([a-z0-9-]+\))?: .*(GHSA|CVE)-[0-9a-z])' \
+            --path . \
+            --path ':(exclude).github' --path ':(exclude)docs' --path ':(exclude)*.md' \
+            --path ':(exclude)app-k9mail' --path ':(exclude)app-thunderbird'
