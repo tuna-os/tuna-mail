@@ -164,11 +164,11 @@ class MessageTopView(
         }
 
         updateAttachmentSummary(messageViewInfo)
-        showSenderCheckWarning(messageViewInfo.message)
+        showSenderCheckWarning(messageViewInfo.message, account.incomingServerSettings.type)
     }
 
-    private fun showSenderCheckWarning(message: Message) {
-        val result = SenderCheck.of(message)
+    private fun showSenderCheckWarning(message: Message, serverType: String) {
+        val result = SenderCheck.of(message, serverType)
         val lines = buildList {
             val findings = result.findings
             if (SenderCheck.Finding.PHISHING in findings) {

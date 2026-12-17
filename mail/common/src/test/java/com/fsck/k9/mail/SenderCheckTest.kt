@@ -28,7 +28,7 @@ class SenderCheckTest {
         val value = SenderCheck.encode(listOf(Finding.SENDER_UNCONFIRMED, Finding.PHISHING), "a@b.example")!!
         val message = parse("${SenderCheck.TUTA_HEADER}: $value")
 
-        val result = SenderCheck.of(message)
+        val result = SenderCheck.of(message, "tuta")
 
         assertThat(result.findings).containsExactlyInAnyOrder(Finding.SENDER_UNCONFIRMED, Finding.PHISHING)
         assertThat(result.envelopeSender).isEqualTo("a@b.example")
@@ -36,7 +36,37 @@ class SenderCheckTest {
 
     @Test
     fun `a message without the header is empty`() {
-        assertThat(SenderCheck.of(parse("X-Other: phishing")).isEmpty).isEqualTo(true)
+        assertThat(SenderCheck.of(parse("X-Other: phishing"), "tuta").isEmpty).isEqualTo(true)
+    }
+
+    @Test
+    fun `other server types ignore forged headers`() {
+        val message = parse(
+            "${SenderCheck.PROTON_HEADER}: phishing\r\n" +
+                "${SenderCheck.TUTA_HEADER}: phishing; envelope=x@y.example",
+        )
+
+        val result = SenderCheck.of(message, "imap")
+
+        assertThat(result.isEmpty).isEqualTo(true)
+    }
+
+    @Test
+    fun `proton ignores the tuta header`() {
+        val message = parse("${SenderCheck.TUTA_HEADER}: phishing")
+
+        val result = SenderCheck.of(message, "proton")
+
+        assertThat(result.isEmpty).isEqualTo(true)
+    }
+
+    @Test
+    fun `tuta ignores the proton header`() {
+        val message = parse("${SenderCheck.PROTON_HEADER}: phishing")
+
+        val result = SenderCheck.of(message, "tuta")
+
+        assertThat(result.isEmpty).isEqualTo(true)
     }
 
     private fun parse(header: String): MimeMessage {

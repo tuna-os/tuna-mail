@@ -11,6 +11,10 @@ object SenderCheck {
     const val PROTON_HEADER = "X-Tuna-Proton-Sender-Check"
     const val TUTA_HEADER = "X-Tuna-Tuta-Sender-Check"
 
+    /** Must equal `PROTON_SERVER_TYPE` and `TUTA_SERVER_TYPE` in feature/tunamail. */
+    private const val PROTON_SERVER_TYPE = "proton"
+    private const val TUTA_SERVER_TYPE = "tuta"
+
     private const val ENVELOPE_PREFIX = "envelope="
 
     /** The headers backends write; a backend that stores a sender's own MIME removes these from it first. */
@@ -44,9 +48,17 @@ object SenderCheck {
         return entries.takeIf { it.isNotEmpty() }?.joinToString("; ")
     }
 
-    /** The result [message] carries in its backend's header, empty when it carries none. */
-    fun of(message: Message): Result {
-        val values = HEADERS.flatMap { message.getHeader(it).toList() }
+    /**
+     * The result [message] carries in the header of its own backend, empty when it carries none. Only the header of
+     * the backend named by [serverType] is read, so mail from any other account type cannot fake a warning.
+     */
+    fun of(message: Message, serverType: String): Result {
+        val header = when (serverType) {
+            PROTON_SERVER_TYPE -> PROTON_HEADER
+            TUTA_SERVER_TYPE -> TUTA_HEADER
+            else -> return Result(emptySet(), null)
+        }
+        val values = message.getHeader(header).toList()
         val findings = mutableSetOf<Finding>()
         var envelope: String? = null
         for (value in values) {
