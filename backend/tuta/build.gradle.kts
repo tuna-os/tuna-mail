@@ -13,6 +13,7 @@ dependencies {
     api("org.tunaos.tuta:tuta-sdk-android:0.3.1")
     implementation(libs.kotlinx.serialization.json)
 
+    implementation(projects.backend.tunafolders)
     implementation(projects.core.common)
     implementation(projects.feature.mail.folder.api)
     implementation(projects.legacy.logging)

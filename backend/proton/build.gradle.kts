@@ -12,6 +12,7 @@ dependencies {
     // Fetched into third_party/maven by tools/tunamail/tunamail.settings.gradle.kts, which pins its digest.
     api("org.tunaos.proton:proton-sdk-android:0.1.5")
 
+    implementation(projects.backend.tunafolders)
     implementation(projects.core.common)
     implementation(projects.feature.mail.folder.api)
     implementation(projects.legacy.logging)

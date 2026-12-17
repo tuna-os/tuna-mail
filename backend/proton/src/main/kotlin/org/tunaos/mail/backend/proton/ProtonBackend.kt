@@ -66,10 +66,7 @@ class ProtonBackend(
     override val supportsFolderSubscriptions = false
     override val isPushCapable = true
 
-    override fun refreshFolderList(): FolderPathDelimiter {
-        folderList.refresh()
-        return FOLDER_PATH_DELIMITER
-    }
+    override fun refreshFolderList(): FolderPathDelimiter = folderList.refresh()
 
     override suspend fun create(
         folderServerId: FolderServerId,
