@@ -112,8 +112,6 @@ jobs:
       - name: Setup Gradle environment
         if: steps.merge.outputs.changed == 'true'
         uses: ./.github/actions/setup-gradle
-        with:
-          write-cache: 'true'
 
       - name: Build and test Tuna Mail
         id: build
