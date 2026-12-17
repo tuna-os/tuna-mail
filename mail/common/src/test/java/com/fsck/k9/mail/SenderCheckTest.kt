@@ -5,11 +5,19 @@ import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
 import assertk.assertions.isNull
 import com.fsck.k9.mail.SenderCheck.Finding
+import com.fsck.k9.mail.internet.BinaryTempFileBody
 import com.fsck.k9.mail.internet.MimeMessage
 import net.thunderbird.components.core.logging.testing.TestLogger
+import org.junit.Before
 import org.junit.Test
+import java.io.File
 
 class SenderCheckTest {
+    @Before
+    fun setUp() {
+        BinaryTempFileBody.setTempDirectory(File(System.getProperty("java.io.tmpdir")))
+    }
+
     @Test
     fun `nothing to say encodes to null`() {
         assertThat(SenderCheck.encode(emptyList())).isNull()
