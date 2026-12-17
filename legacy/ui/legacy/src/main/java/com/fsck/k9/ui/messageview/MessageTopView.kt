@@ -15,8 +15,10 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.TextView
 import com.fsck.k9.mail.Message
 import com.fsck.k9.mail.Part
+import com.fsck.k9.mail.SenderCheck
 import com.fsck.k9.mailstore.AttachmentViewInfo
 import com.fsck.k9.mailstore.MessageViewInfo
 import com.fsck.k9.ui.R
@@ -62,6 +64,7 @@ class MessageTopView(
     private lateinit var messageReaderViewModel: MessageReaderViewContract.ViewModel<Part>
     private lateinit var extraHeaderContainer: View
     private lateinit var showPicturesButton: MaterialButton
+    private lateinit var senderCheckWarning: TextView
 
     private var isShowingProgress = false
     private var showPicturesButtonClicked = false
@@ -90,6 +93,7 @@ class MessageTopView(
 
         extraHeaderContainer = findViewById(R.id.extra_header_container)
         showPicturesButton = findViewById(R.id.show_pictures)
+        senderCheckWarning = findViewById(R.id.sender_check_warning)
         setShowPicturesButtonListener()
 
         containerView = findViewById(R.id.message_container)
@@ -160,6 +164,28 @@ class MessageTopView(
         }
 
         updateAttachmentSummary(messageViewInfo)
+        showSenderCheckWarning(messageViewInfo.message)
+    }
+
+    private fun showSenderCheckWarning(message: Message) {
+        val result = SenderCheck.of(message)
+        val lines = buildList {
+            val findings = result.findings
+            if (SenderCheck.Finding.PHISHING in findings) {
+                add(context.getString(R.string.message_view_sender_check_phishing))
+            }
+            if (SenderCheck.Finding.SENDER_UNCONFIRMED in findings) {
+                add(context.getString(R.string.message_view_sender_check_unconfirmed))
+            } else if (SenderCheck.Finding.SENDER_DOUBTFUL in findings) {
+                add(context.getString(R.string.message_view_sender_check_doubtful))
+            }
+            if (SenderCheck.Finding.ENCRYPTION_UNCONFIRMED in findings) {
+                add(context.getString(R.string.message_view_sender_check_encryption))
+            }
+            result.envelopeSender?.let { add(context.getString(R.string.message_view_sender_check_envelope, it)) }
+        }
+        senderCheckWarning.text = lines.joinToString("\n")
+        senderCheckWarning.visibility = if (lines.isEmpty()) GONE else VISIBLE
     }
 
     private fun updateAttachmentSummary(messageViewInfo: MessageViewInfo) {
