@@ -195,7 +195,7 @@ install trusts: they cannot update an installed release, and a release cannot up
 run stops if it can read a keystore secret, because that means a copy is a repository secret.
 
 Releases after the first are automatic:
-[`tunamail-auto-release.yml`](../../.github/workflows/tunamail-auto-release.yml) runs weekly and,
+[`tunamail-auto-release.yml`](../../.github/workflows/tunamail-auto-release.yml) runs daily and,
 if the app changed since the last `tunamail-v*` tag, tags the next patch version and starts the
 release, which then waits for approval. The version comes from the tag, and `versionCode` is derived
 from it (`major * 10000 + minor * 100 + patch`).
