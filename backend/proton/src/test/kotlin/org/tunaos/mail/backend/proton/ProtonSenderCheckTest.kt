@@ -8,7 +8,7 @@ import org.junit.Test
 
 class ProtonSenderCheckTest {
     private fun message(checks: List<String>, mimeExtra: String = ""): List<String> {
-        val header = FakeProtonApi.mail("m1").copy(senderChecks = checks)
+        val header = FakeProtonApi.header("m1", listOf(ProtonFolderIds.INBOX), 0L).copy(senderChecks = checks)
         val mime = mimeExtra + FakeProtonApi.mimeOf(header)
         return header.toMimeMessage(mime.toByteArray()).getHeader(SenderCheck.PROTON_HEADER).toList()
     }
