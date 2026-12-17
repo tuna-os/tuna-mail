@@ -1,8 +1,9 @@
 name: Tuna Mail - Automatic release
 
-# Once a week, if main has changed what goes into the app since the last tunamail-v* tag
+# Once a day, after the upstream sync, if main has changed what goes into the app since the last tunamail-v* tag
 # (upstream merges included), tag the next patch version and start the release workflow for it.
-# The release still waits for a maintainer's approval in the tunamail-release environment.
+# The release still waits for a maintainer's approval in the tunamail-release environment, and
+# while one is waiting or running no further version is tagged.
 #
 # The first release is tagged by hand: without a tunamail-v* tag this does nothing. For a new
 # minor or major version, push that tag by hand too and the patch numbers follow from it.
@@ -12,7 +13,7 @@ name: Tuna Mail - Automatic release
 
 on:
   schedule:
-    - cron: '23 6 * * 1'
+    - cron: '23 6 * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -44,6 +45,13 @@ jobs:
 
       - name: Tag and release
         run: |
+          # One release at a time, so that unapproved runs do not pile up tags.
+          open=$(gh run list --workflow tunamail-release.yml --limit 50 --json status,headBranch,event \
+            --jq '[.[] | select(.status != "completed" and (.event == "push" or .headBranch == "main"))] | length')
+          if [ "$open" != 0 ]; then
+            echo "A release run is still waiting or running; nothing tagged." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           last=$(git tag -l 'tunamail-v*' --merged HEAD --sort=-v:refname |
             grep -E '^tunamail-v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
           if [ -z "$last" ]; then
