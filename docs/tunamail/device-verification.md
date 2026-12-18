@@ -49,14 +49,15 @@ Clear the log before each section: `adb logcat -c`.
 
    Expect at least `lib/arm64-v8a/libtuta_ffi.so` (Tuta, Rust), `lib/arm64-v8a/libgojni.so` (Proton, gomobile)
    and `lib/arm64-v8a/libjnidispatch.so` (JNA, which the Tuta SDK uses to reach `libtuta_ffi.so`).
+
 2. Install it (`adb install -r`). Expect `Success`.
+
 3. Watch the log while you start the app from the launcher:
 
    ```bash
    adb logcat -c
    adb logcat -v time | grep -E 'UnsatisfiedLinkError|tuta_ffi|gojni|jnidispatch|AndroidRuntime|FATAL EXCEPTION'
    ```
-
 4. The libraries load lazily, on first use, so the full check is the sign-in of each provider in sections 2
    and 3: the sign-in screen must get past "Signing in…" to an answer from the server.
 
@@ -168,10 +169,13 @@ in `tuna-sessions` in the app's no-backup directory. The key is made in the Andr
 
    **Expect:** one `<uuid>.session` file per provider account, and no other `.session` files. Only list them.
    Do not print, pull or copy their contents: they are credentials.
+
 2. Stop the app: `adb shell am force-stop <app id>`. Better, also remove it from the recent apps, and restart the
    phone once.
+
 3. Start the app. **Expect:** no sign-in screen. Each account syncs, shows its mail, and sending works, without
    a password or code.
+
 4. List the files again as in step 1. **Expect:** the same files.
 
 **Failure:** a sign-in prompt, an "authentication failed" notification or an empty account after the restart;
