@@ -233,6 +233,13 @@ security fix. Renovate does nothing else here; Dependabot keeps every other depe
 Renovate pull request appears, the owner has to add this repository to the Renovate app's
 repository access.
 
+Until Renovate has access to the repository, a person can move a pin by hand with the same edits
+Renovate would make. In `tools/tunamail/tunamail.settings.gradle.kts`, change the name, the release
+tag in the URL, the asset name and the `sha256`; the `sha256` is the digest GitHub records for the
+new release's `-maven.zip` asset. Change the Maven coordinate in `backend/tuta/build.gradle.kts` or
+`backend/proton/build.gradle.kts`. Change the version and the release link in
+[providers.md](providers.md).
+
 ## Licence
 
 Upstream is Apache-2.0, and so is everything the fork adds here. Keep upstream's licence headers
