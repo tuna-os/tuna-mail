@@ -65,6 +65,9 @@ jobs:
           find ~/.gradle/caches -name '*.lock' -type f -delete || true
 
       - name: Save Gradle cache
+        # Exact hit means this content key is already saved; re-saving it
+        # would only fail/warn. This job already runs on main pushes only.
+        if: steps.setup-gradle.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
