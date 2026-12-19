@@ -48,7 +48,8 @@ and no Tuna Mail app. If it would, it goes upstream.
 - **Touchpoints** are upstream files the fork modifies. They are listed in
   [`tools/tunamail/touchpoints.txt`](../../tools/tunamail/touchpoints.txt);
   `tools/tunamail/check-touchpoints.sh` fails when the fork modifies an upstream file that is not
-  listed, and the upstream-sync workflow runs it after every merge. `settings.gradle.kts` applies
+  listed. `.github/workflows/tunamail-touchpoints.yml` runs it on every pull request, and the
+  upstream-sync workflow runs it after every merge. `settings.gradle.kts` applies
   `tools/tunamail/tunamail.settings.gradle.kts`, which includes the fork's modules; the rest of the
   list is the provider-neutral seams the native Tuta and Proton accounts need in account setup
   ([providers.md](providers.md)) and upstream fixes carried before upstream merges them
