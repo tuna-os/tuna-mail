@@ -3,6 +3,7 @@
     <string name="tuta_compose_confidential">Confidential</string>
     <string name="tuta_compose_confidential_on">Confidential: recipients outside Tuta read this message in Tuta with a password you give them.</string>
     <string name="tuta_compose_confidential_off">Not confidential: recipients outside Tuta get ordinary email.</string>
+    <string name="tuta_compose_confidential_left">No longer confidential: this account cannot send confidential mail, so the message goes as ordinary email.</string>
     <string name="tuta_compose_passwords_title">Passwords for recipients outside Tuta</string>
     <string name="tuta_compose_passwords_explanation">These recipients get a link to read the message in Tuta. Tell each of them their password some other way than email. Tuta keeps the passwords in your contacts for the next message.</string>
     <string name="tuta_compose_passwords_send">Send</string>

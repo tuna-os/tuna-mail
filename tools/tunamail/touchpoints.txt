@@ -16,7 +16,7 @@ feature/account/setup/src/main/kotlin/app/k9mail/feature/account/setup/domain/us
 feature/account/setup/src/main/kotlin/app/k9mail/feature/account/setup/ui/autodiscovery/AccountAutoDiscoveryViewModel.kt
 # - The app's extra AutoDiscoveries run ahead of the generic lookups, which may know a provider's domain only
 #   as an IMAP bridge.
-feature/account/setup/src/main/kotlin/app/k9mail/feature/account/setup/AccountSetupModule.kt
+feature/account/setup/src/main/kotlin/app/k9mail/feature/account/setup/FeatureAccountSetupDiModule.kt
 # - AccountSetupExtension (a new file beside it): account types whose sign-in the setup cannot validate get
 #   their own sign-in screens between the password step and the account options, and a manual setup can offer
 #   them before the IMAP/POP3 server settings (an address on a custom domain).
@@ -38,7 +38,7 @@ legacy/ui/legacy/src/main/java/com/fsck/k9/activity/MessageCompose.java
 # - A backend that implements RemoteFolderCreator creates its own folders: the resolver asks the account's backend
 #   for any server type it has no factory for, instead of always giving up.
 app-common/src/main/kotlin/net/thunderbird/app/common/feature/mail/RemoteFolderCreatorResolver.kt
-app-common/src/main/kotlin/net/thunderbird/app/common/feature/mail/FeatureMailModule.kt
+app-common/src/main/kotlin/net/thunderbird/app/common/feature/mail/AppCommonFeatureMailDiModule.kt
 # - SteppedSearch (a new file in backend/api/src/main/java/net/thunderbird/backend/api/search): backends whose
 #   server search is a scan the server resumes from a cursor run one step at a time, so remote search shows what
 #   it found and lets the user search further, instead of holding the list until the whole folder is searched.
@@ -60,12 +60,18 @@ legacy/ui/legacy/src/test/java/com/fsck/k9/ui/messagelist/MessageListAdapterTest
 # - The new message list flags by database id, not by the server UID (#12).
 legacy/ui/legacy/src/main/java/com/fsck/k9/ui/messagelist/MessageListFragment.kt
 
-# - The archive folder created on a Tuta or Proton account is selected by the id of the real folder, not the
-#   name-keyed placeholder those providers replace when they refresh the folder list (#57). Drop these lines
-#   when the fix is upstream.
-feature/mail/message/list/internal/src/main/kotlin/net/thunderbird/feature/mail/message/list/internal/FeatureMessageListModule.kt
+# Archive-folder fix for Tuta/Proton folder refresh (#57): looks up the real folder id through
+# RemoteFolderQueryRepository. Provider-neutral, an upstream candidate.
+feature/mail/message/list/internal/src/main/kotlin/net/thunderbird/feature/mail/message/list/internal/FeatureMailMessageListDiModule.kt
 feature/mail/message/list/internal/src/main/kotlin/net/thunderbird/feature/mail/message/list/internal/domain/usecase/CreateArchiveFolder.kt
 feature/mail/message/list/internal/src/test/kotlin/net/thunderbird/feature/mail/message/list/internal/domain/usecase/CreateArchiveFolderTest.kt
 
-# - Fixes the Download and Contributing anchor links in the about page (#58); upstream-shaped, drop when upstream has it.
+# Konsist baselines listing the fork's own modules' ViewModels and the fork's Mockito test.
+quality/konsist/src/test/kotlin/net/thunderbird/quality/ui/MviBaseline.kt
+quality/konsist/src/test/kotlin/net/thunderbird/quality/testing/ValidateMockitoUsage.kt
+
+# Hive coexistence section (#78).
+AGENTS.md
+
+# Download/Contributing anchor-link fix (#58); an upstream candidate.
 docs/about.md

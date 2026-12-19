@@ -12,8 +12,9 @@ import org.koin.java.KoinJavaComponent.getKoin
 
 /**
  * The composer's side of the [ComposeExtension]s bound in Koin: it asks them for the [ComposeOptions] of the account
- * the composer sends from, again whenever that account changes, and hands each call on to those options. With no
- * extension bound, or none for the account, every call does nothing.
+ * the composer sends from, again whenever that account changes, and hands each call on to those options. The options
+ * of the account it leaves are told which options follow them ([ComposeOptions.onAccountLeft]). With no extension
+ * bound, or none for the account, every call does nothing.
  */
 class ComposeExtensionHost @JvmOverloads constructor(
     private val activity: FragmentActivity,
@@ -29,10 +30,17 @@ class ComposeExtensionHost @JvmOverloads constructor(
     private fun optionsFor(account: LegacyAccount): ComposeOptions? {
         val uuid = account.id.toString()
         if (uuid != accountUuid) {
+            val left = options
             accountUuid = uuid
             options = extensions().firstNotNullOfOrNull { it.optionsFor(activity, uuid) }
+            left?.onAccountLeft(options)
         }
         return options
+    }
+
+    /** The composer now sends from [account]. Call it when the user picks another account to send from. */
+    fun onAccountChanged(account: LegacyAccount) {
+        optionsFor(account)
     }
 
     fun onPrepareOptionsMenu(menu: Menu, account: LegacyAccount) {

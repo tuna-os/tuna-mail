@@ -7,7 +7,7 @@ import net.thunderbird.backend.api.BackendFactory
  * A native mail provider Tuna Mail offers next to IMAP and POP3 (Tuta, Proton).
  *
  * Each provider module binds one with a qualifier of its own, `single<TunaMailProvider>(named("tuta")) { ... }`;
- * [tunaMailProviderModule] collects them all, so the backends, the address discovery, the setup screens, signing an
+ * [tunaMailProviderDiModule] collects them all, so the backends, the address discovery, the setup screens, signing an
  * account in again and the session cleanup need no per-provider wiring.
  */
 interface TunaMailProvider {

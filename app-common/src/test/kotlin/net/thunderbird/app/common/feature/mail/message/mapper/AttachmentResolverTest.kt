@@ -40,7 +40,6 @@ import net.thunderbird.feature.mail.message.MessageAttachment
 import net.thunderbird.feature.mail.message.MessageAttachmentContentId
 import net.thunderbird.feature.mail.message.MessageAttachmentDisplayName
 import net.thunderbird.feature.mail.message.MimeType
-import net.thunderbird.legacy.logging.Log
 import okio.HashingSource
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -58,7 +57,6 @@ class AttachmentResolverTest : RobolectricTest() {
 
     @BeforeTest
     fun setUp() {
-        Log.logger = TestLogger()
         BinaryTempFileBody.setTempDirectory(folder.root)
     }
 
@@ -122,7 +120,7 @@ class AttachmentResolverTest : RobolectricTest() {
     @Test
     fun `resolveAttachmentFile should not delete the temporary file backing the part body`() {
         // Arrange
-        val body = BinaryTempFileBody("8bit").apply {
+        val body = BinaryTempFileBody("8bit", TestLogger()).apply {
             outputStream.use { it.write(CONTENT) }
         }
         val part = MimeBodyPart.create(body, "application/octet-stream")
@@ -533,7 +531,7 @@ class AttachmentResolverTest : RobolectricTest() {
             headerParameter(parameterName = "size") { disposition }
                 .isEqualTo("3")
             prop(MimeBodyPart::getContentId).isNull()
-            transform { MimeUtility.decodeBody(requireNotNull(it.body)).use { it.readBytes() } }
+            transform { MimeUtility.decodeBody(requireNotNull(it.body), TestLogger()).use { it.readBytes() } }
                 .isEqualTo("ABC".toByteArray(Charsets.US_ASCII))
         }
     }
@@ -582,7 +580,6 @@ class AttachmentResolverTest : RobolectricTest() {
             headerParameter(parameterName = "filename") { disposition }
                 .isEqualTo("attachment")
         }
-        assertThat(result.mimeType)
     }
 
     @Test

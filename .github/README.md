@@ -21,16 +21,16 @@ Tuna Mail is distributed as signed APKs on this repository's
 Open it on the device and allow your browser or file manager to install apps when Android asks.
 
 **Or install with [Obtainium](https://obtainium.imranr.dev/)**, which follows the releases and
-updates the app (see [Updates](#updates)). On the device, open
-[this link](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/tuna-os/tuna-mail)
-(the deep link `obtainium://add/https://github.com/tuna-os/tuna-mail`), or in Obtainium tap
-**Add App** and enter the source URL by hand. Before tapping **Add**, set:
+updates the app (see [Updates](#updates)). With Obtainium installed, tap this on the device:
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22org.tunaos.mail%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ftuna-os%2Ftuna-mail%22%2C%22author%22%3A%22tuna-os%22%2C%22name%22%3A%22Tuna%20Mail%22%2C%22additionalSettings%22%3A%22%7B%5C%22filterReleaseTitlesByRegEx%5C%22%3A%20%5C%22%5ETuna%20Mail%20%5C%22%2C%20%5C%22versionExtractionRegEx%5C%22%3A%20%5C%22%5B0-9%5D%2B%28%5C%5C%5C%5C.%5B0-9%5D%2B%29%2A%5C%22%2C%20%5C%22includePrereleases%5C%22%3A%20false%2C%20%5C%22autoApkFilterByArch%5C%22%3A%20true%7D%22%7D"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54"></a>
+
+The link fills in every setting and picks the APK for your device. To add it by hand, tap
+**Add App**, enter `https://github.com/tuna-os/tuna-mail`, and before tapping **Add** set:
 
 | Setting | Value |
 |---|---|
-| App source URL | `https://github.com/tuna-os/tuna-mail` |
 | Filter release titles by regular expression | `^Tuna Mail ` |
-| Filter APKs by regular expression | `-arm64-v8a\.apk$` (`-x86_64\.apk$` on an x86_64 device) |
 | Version extraction regular expression | `[0-9]+(\.[0-9]+)*` |
 | Include prereleases | off |
 

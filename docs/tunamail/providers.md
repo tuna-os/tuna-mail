@@ -8,8 +8,8 @@ on top of shared plumbing.
 
 |                Library                 | Version |     Licence      |                                Source                                |
 |----------------------------------------|---------|------------------|----------------------------------------------------------------------|
-| `org.tunaos.tuta:tuta-sdk-android`     | 0.3.0   | GPL-3.0-or-later | https://github.com/tuna-os/tuta-unofficial-sdk/releases/tag/v0.3.0   |
-| `org.tunaos.proton:proton-sdk-android` | 0.1.3   | GPL-3.0-or-later | https://github.com/tuna-os/proton-unofficial-sdk/releases/tag/v0.1.3 |
+| `org.tunaos.tuta:tuta-sdk-android`     | 0.3.1   | GPL-3.0-or-later | https://github.com/tuna-os/tuta-unofficial-sdk/releases/tag/v0.3.1   |
+| `org.tunaos.proton:proton-sdk-android` | 0.1.5   | GPL-3.0-or-later | https://github.com/tuna-os/proton-unofficial-sdk/releases/tag/v0.1.5 |
 
 They are not committed. `tools/tunamail/tunamail.settings.gradle.kts` (applied from `settings.gradle.kts`)
 downloads each release's `-maven.zip` on the first build, checks its pinned SHA-256, unzips it into
@@ -95,10 +95,12 @@ custom domains whose MX record names `mail.tutanota.de`.
   of them, prefilled from their Tuta contact, with Tuta's own strength hint (`TutaPasswordStrength`, a port of
   Tuta's `getPasswordStrength`); a weak password needs a second tap, a missing one holds the send. The choice
   travels in an `X-Tuta-Confidential: yes|no` header, so drafts (local and Tuta's) keep it; the passwords never
-  do. They go from the composer to the backend in memory only, keyed by Message-ID (`TutaRecipientPasswords`),
-  never into a draft, the Outbox, the instance state or a log. A message still queued after the app restarted
-  reads them from the recipients' Tuta contacts, where Tuta keeps every password a send used; a recipient with
-  none fails the send with `password_required` rather than going unencrypted.
+  do. A composer the system ended in the background and restores keeps the choice too, in its saved instance
+  state, and asks for the passwords again: without that it would come back as off and send the message as
+  ordinary mail. The passwords go from the composer to the backend in memory only, keyed by Message-ID
+  (`TutaRecipientPasswords`), never into a draft, the Outbox, the instance state or a log. A message still
+  queued after the app restarted reads them from the recipients' Tuta contacts, where Tuta keeps every password
+  a send used; a recipient with none fails the send with `password_required` rather than going unencrypted.
 - **Push** follows Tuta's event bus; a reconnect syncs every watched folder.
 - **Copy** is not offered (`supportsCopy` is false, which hides the action). Tuta has no server-side copy,
   and rebuilding the mail with the SDK's import is refused below the Legend and Unlimited plans, which a

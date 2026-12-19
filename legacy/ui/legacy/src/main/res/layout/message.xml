@@ -53,6 +53,19 @@ the 'message view theme' setting).
 
             </FrameLayout>
 
+            <TextView
+                android:id="@+id/sender_check_warning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="8dp"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorError"
+                android:visibility="gone"
+                tools:text="The sender could not be confirmed."
+                tools:visibility="visible"
+                />
+
             <Space
                 android:id="@+id/line_of_death"
                 android:layout_width="match_parent"
@@ -102,11 +115,13 @@ the 'message view theme' setting).
 
                 </RelativeLayout>
 
+                <!-- Disabling overlapping rendering avoids a message-sized GPU layer during the fade-in (#10956) -->
                 <FrameLayout
                     android:orientation="vertical"
                     android:id="@+id/message_container"
                     android:layout_width="fill_parent"
                     android:layout_height="wrap_content"
+                    android:forceHasOverlappingRendering="false"
                     />
 
             </com.fsck.k9.view.ToolableViewAnimator>

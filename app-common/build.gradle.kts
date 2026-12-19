@@ -30,7 +30,6 @@ dependencies {
     implementation(libs.tb.mobile.components.core.logging.file)
     implementation(libs.filekit.core)
     implementation(projects.core.logging.internal)
-    implementation(projects.legacy.logging)
     implementation(projects.core.configstore.api)
     implementation(projects.core.configstore.implBackend)
 
@@ -61,7 +60,8 @@ dependencies {
     implementation(projects.mail.protocols.imap)
     implementation(projects.backend.imap)
 
-    implementation(projects.feature.thundermail.internal.common)
+    implementation(projects.feature.thundermail.api)
+    implementation(projects.feature.thundermail.internal)
 
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.work.runtime)
