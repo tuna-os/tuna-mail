@@ -75,3 +75,12 @@ AGENTS.md
 
 # Download/Contributing anchor-link fix (#58); an upstream candidate.
 docs/about.md
+
+# Sender-check and phishing warning banner above the message body for Proton and Tuta mail (#65, #96).
+legacy/ui/legacy/src/main/java/com/fsck/k9/ui/messageview/MessageTopView.kt
+legacy/ui/legacy/src/main/res/layout/message.xml
+legacy/ui/legacy/src/main/res/values/strings.xml
+
+# Gradle cache key fix (drop github.run_id, save only on miss) and cache stats summary (#98, #103, #104).
+.github/actions/setup-gradle/action.yml
+.github/workflows/build-android.yml
