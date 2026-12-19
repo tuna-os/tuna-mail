@@ -2,6 +2,7 @@ package org.tunaos.mail.provider
 
 import net.thunderbird.core.android.account.LegacyAccountManager
 import net.thunderbird.feature.account.AccountId
+import org.tunaos.mail.backend.session.TunaSessionSource
 import org.tunaos.mail.backend.session.TunaSessionStore
 
 /** The sessions of the provider accounts, for their backends. */
@@ -23,16 +24,30 @@ class TunaAccountSessions(
         return store.get(accountUuid) ?: adoptParkedSession(accountId, serverType, email)
     }
 
+    /**
+     * The session of the account [accountId], an [email] account of the [serverType] provider, as one provider-neutral
+     * [TunaSessionSource]: the same for every provider, so that each saves, and forgets a session its server refused
+     * for good, alike.
+     */
+    fun sourceFor(accountId: AccountId, serverType: String, email: String): TunaSessionSource =
+        object : TunaSessionSource {
+            override fun current(): String? = sessionFor(accountId, serverType, email)
+
+            override fun save(session: String) = this@TunaAccountSessions.save(accountId, serverType, session)
+
+            override fun invalidate() = forget(accountId)
+        }
+
     private fun adoptParkedSession(accountId: AccountId, serverType: String, email: String): String? {
         val session = handoff.take(serverType, email) ?: return null
-        store.put(accountId.toString(), session)
+        store.put(accountId.toString(), session, serverType)
         accountManager.updateSync(accountId) { it.copy(isUploadSentMessages = false) }
         return session
     }
 
-    /** Saves a [session] the provider renewed for the account [accountId]. */
-    fun save(accountId: AccountId, session: String) {
-        store.put(accountId.toString(), session)
+    /** Saves a [session] the [serverType] provider renewed for the account [accountId]. */
+    fun save(accountId: AccountId, serverType: String, session: String) {
+        store.put(accountId.toString(), session, serverType)
     }
 
     /**
@@ -40,8 +55,8 @@ class TunaAccountSessions(
      * it replaced (null when it had none). Like a new account, it stops uploading sent mail: one whose setup never
      * handed it a session may still have the default.
      */
-    fun replace(accountId: AccountId, session: String): String? {
-        val replaced = store.replace(accountId.toString(), session)
+    fun replace(accountId: AccountId, serverType: String, session: String): String? {
+        val replaced = store.replace(accountId.toString(), session, serverType)
         if (accountManager.findById(accountId)?.isUploadSentMessages == true) {
             accountManager.updateSync(accountId) { it.copy(isUploadSentMessages = false) }
         }

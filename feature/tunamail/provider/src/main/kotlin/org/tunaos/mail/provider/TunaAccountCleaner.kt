@@ -10,8 +10,8 @@ import org.tunaos.mail.backend.session.TunaSessionStore
  * Closes and forgets the sessions of removed accounts.
  *
  * Upstream's account removal knows nothing of the session store, so this watches the account list instead: whenever
- * it changes (and once at start), every saved session whose account no longer exists is revoked on the server and
- * deleted.
+ * it changes (and once at start), every saved session whose account no longer exists is revoked on the server, by the
+ * provider its session was saved for, and deleted.
  */
 class TunaAccountCleaner(
     private val store: TunaSessionStore,
@@ -30,9 +30,13 @@ class TunaAccountCleaner(
         val accountUuids = accountManager.findAll().map { it.id.toString() }.toSet()
         for (orphan in store.accountUuids() - accountUuids) {
             val session = store.get(orphan)
+            val serverType = store.serverType(orphan)
             store.remove(orphan)
             if (session != null) {
-                for (provider in providers) provider.revoke(session)
+                // A session saved before the type was recorded has no owner on record: every provider gets it, and
+                // ignores what is not its own.
+                val owners = if (serverType == null) providers else providers.filter { it.serverType == serverType }
+                for (provider in owners) provider.revoke(session)
             }
         }
     }

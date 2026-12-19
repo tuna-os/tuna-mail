@@ -71,8 +71,7 @@ class ProtonBackendFactory(
         val account = accountManager.findById(accountId) ?: error("Account not found: $accountId")
         val email = account.incomingServerSettings.username
         val api = StoredSessionProtonApi(
-            loadSession = { sessions.sessionFor(accountId, PROTON_SERVER_TYPE, email) },
-            saveSession = { sessions.save(accountId, it) },
+            sessions = sessions.sourceFor(accountId, PROTON_SERVER_TYPE, email),
             client = client,
         )
         return ProtonBackend(backendStorageFactory.createBackendStorage(accountId), api, pollConditions)

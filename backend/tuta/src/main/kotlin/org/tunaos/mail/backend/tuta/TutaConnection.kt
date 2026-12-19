@@ -3,18 +3,13 @@ package org.tunaos.mail.backend.tuta
 import com.fsck.k9.mail.AuthenticationFailedException
 import kotlinx.coroutines.runBlocking
 import net.thunderbird.core.common.exception.MessagingException
+import org.tunaos.mail.backend.session.TunaSessionSource
 import org.tunaos.tuta.TutaErrorCode
 import org.tunaos.tuta.TutaException
 import org.tunaos.tuta.TutaSession
 
-/** Where a Tuta account's session comes from. */
-interface TutaSessionSource {
-    /** The account's session object (`TutaSession.json`), or null when it has none and must sign in again. */
-    fun current(): String?
-
-    /** Tuta refused the session for good (revoked or expired): forget it. */
-    fun invalidate()
-}
+/** Where a Tuta account's session comes from: its session object is `TutaSession.json`. */
+typealias TutaSessionSource = TunaSessionSource
 
 /**
  * Runs SDK calls with the account's session and turns their failures into the app's exceptions: a session Tuta

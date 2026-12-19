@@ -11,7 +11,6 @@ import org.tunaos.mail.backend.tuta.TutaApi
 import org.tunaos.mail.backend.tuta.TutaBackend
 import org.tunaos.mail.backend.tuta.TutaNotices
 import org.tunaos.mail.backend.tuta.TutaRecipientPasswords
-import org.tunaos.mail.backend.tuta.TutaSessionSource
 import org.tunaos.mail.provider.TunaAccountSessions
 import org.tunaos.mail.provider.TunaMailProvider
 import org.tunaos.mail.provider.TunaSignInTarget
@@ -83,16 +82,9 @@ class TutaBackendFactory(
         return TutaBackend(
             backendStorage = backendStorageFactory.createBackendStorage(accountId),
             api = api,
-            sessions = sessions.tutaSessionSource(accountId, account.incomingServerSettings.username),
+            sessions = sessions.sourceFor(accountId, TUTA_SERVER_TYPE, account.incomingServerSettings.username),
             notices = TutaNotices { flagLabelNotifier.show(accountId, account.name ?: account.email) },
             passwords = passwords,
         )
     }
-}
-
-/** The session of the Tuta account [accountId] (signed in as [email]), kept by these [TunaAccountSessions]. */
-internal fun TunaAccountSessions.tutaSessionSource(accountId: AccountId, email: String) = object : TutaSessionSource {
-    override fun current(): String? = sessionFor(accountId, TUTA_SERVER_TYPE, email)
-
-    override fun invalidate() = forget(accountId)
 }
