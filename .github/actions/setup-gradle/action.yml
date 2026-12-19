@@ -43,6 +43,27 @@ runs:
           gradle-v1-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.versions.toml') }}-
           gradle-v1-${{ runner.os }}-
 
+    - name: Report Gradle cache stats
+      if: ${{ inputs.disable-cache != 'true' }}
+      shell: bash
+      env:
+        CACHE_PRIMARY_KEY: ${{ steps.restore-gradle-cache.outputs.cache-primary-key }}
+        CACHE_HIT: ${{ steps.restore-gradle-cache.outputs.cache-hit }}
+        CACHE_MATCHED_KEY: ${{ steps.restore-gradle-cache.outputs.cache-matched-key }}
+      run: |
+        {
+          echo "### Gradle cache"
+          echo ""
+          echo "- Primary key: \`${CACHE_PRIMARY_KEY}\`"
+          echo "- Exact hit: \`${CACHE_HIT:-false}\`"
+          echo "- Matched key: \`${CACHE_MATCHED_KEY:-none}\`"
+          echo "- Restored size:"
+          echo ""
+          echo '```'
+          du -sh ~/.gradle/caches ~/.gradle/wrapper 2>/dev/null || true
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
     - name: Set up JDK
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
