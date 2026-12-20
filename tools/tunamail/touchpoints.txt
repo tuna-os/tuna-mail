@@ -88,6 +88,11 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 # CodeQL job timeout cap per tuna-os/ci timeout policy (#112).
 .github/workflows/security-codeql.yml
 
+# Path filters per #101: ci-only and docs-only changes skip Build-Android and Quality; validators run only when relevant.
+.github/workflows/quality-checks.yml
+.github/workflows/validate-gradle.yml
+.github/workflows/validate-workflows.yml
+
 # Scheduled-workflow gating per tuna-os/ci#29 (#111): run-safe concurrency group and staggered cron.
 .github/workflows/build-daily.yml
 .github/workflows/issue-needinfo-stale.yml
