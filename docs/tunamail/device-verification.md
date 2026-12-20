@@ -209,8 +209,10 @@ That is a leaked credential: report it as a security problem in a private report
 
 1. Tick the matching box in [issue #9](https://github.com/tuna-os/tuna-mail/issues/9) as each item passes. Leave
    a box that fails unticked.
+
 2. File one bug per failure. Give the app version and id, the phone's model and Android version, the section and
    step number, what you expected and what happened.
+
 3. Attach the `adb logcat` excerpt around the failure, and remove everything private from it first: mail
    addresses, tokens, session data, account UUIDs, passwords and codes, and message subjects and bodies. Never
    attach a session file or its contents.
