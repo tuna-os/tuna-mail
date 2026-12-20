@@ -1,6 +1,6 @@
 name: Tuna Mail - Automatic release
 
-# Once a day, after the upstream sync, if main has changed what goes into the app since the last tunamail-v* tag
+# Once a day (the upstream sync runs weekly), if main has changed what goes into the app since the last tunamail-v* tag
 # (upstream merges included), tag the next patch version and start the release workflow for it.
 # The release still waits for a maintainer's approval in the tunamail-release environment, and
 # while one is waiting or running no further version is tagged.
