@@ -28,7 +28,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: tunamail-upstream-sync
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
