@@ -84,3 +84,6 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 # Gradle cache key fix (drop github.run_id, save only on miss) and cache stats summary (#98, #103, #104).
 .github/actions/setup-gradle/action.yml
 .github/workflows/build-android.yml
+
+# Runs the CI rerun classifier's tests (scripts/ci/rerun, ci-rerun.yml) with the other Python script tests.
+scripts/test_python_scripts.sh
