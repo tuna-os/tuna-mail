@@ -1,0 +1,15 @@
+# Flake quarantine list for the rerun policy (tuna-os/ci#33).
+#
+# A failed job listed here may be rerun once by .github/workflows/rerun-infra-failures.yml.
+# Listing a job never skips or removes it as a gate.
+#
+# Entry fields (flat `key: value` lines, one `- job:` per entry):
+#   job                - exact job name as shown in the Actions run
+#   repo               - owner/name the flake was observed in
+#   issue              - tracking issue URL or owner/name#number
+#   expires            - YYYY-MM-DD; expired entries must be removed or re-justified
+#   required           - optional, true when the job is a required gate
+#   maintainer_decision - link to the recorded maintainer decision; mandatory when required: true
+#
+# Validated by scripts/ci/rerun/check_flaky_jobs.py (run in validate-workflows.yml).
+entries: []
