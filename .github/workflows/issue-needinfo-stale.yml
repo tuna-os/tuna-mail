@@ -3,8 +3,12 @@ name: Issue - Close old issues with the needinfo label
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "17 1 * * *"
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
