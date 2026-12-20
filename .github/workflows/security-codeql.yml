@@ -12,8 +12,9 @@ permissions:
 jobs:
   security-codeql:
     name: CodeQL Scan
-    # 1.5x the ~49 min java-kotlin p95 (security-codeql.yml run history, e.g. run 49486617974), rounded up to 5 min.
-    timeout-minutes: 75
+    # p95 source: all 6 security-codeql.yml runs, 2026-11-09..2026-12-15 (Actions API); java-kotlin legs took
+    # 39.5-66.6 min (p95 ~66.6, n=6), actions/python legs ~1 min. 1.5x 66.6 = 100, rounded up to 5 min.
+    timeout-minutes: 100
 
     permissions:
       # required to upload analysis results
