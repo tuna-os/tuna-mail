@@ -11,6 +11,10 @@ import net.thunderbird.feature.account.AccountIdFactory
 import net.thunderbird.feature.account.storage.profile.AvatarDto
 import net.thunderbird.feature.account.storage.profile.AvatarTypeDto
 import net.thunderbird.feature.account.storage.profile.ProfileDto
+import net.thunderbird.feature.mail.folder.FolderId
+import net.thunderbird.feature.mail.folder.LegacyFolderIdFactory
+import net.thunderbird.feature.mail.message.MessageId
+import net.thunderbird.feature.mail.message.MessageIdFactory
 
 internal val FIXTURE_ACCOUNT_ID: AccountId = AccountIdFactory.of("6b84207b-25de-4dab-97c3-953bbf03fec6")
 
@@ -22,9 +26,9 @@ internal fun fixtureMessageListItem(
     isRead: Boolean = false,
     threadCount: Int = 0,
     uniqueId: Long = 0L,
-    folderId: Long = 1L,
+    folderId: FolderId = LegacyFolderIdFactory.of(account.id.value, 1L),
     messageUid: String = "irrelevant",
-    databaseId: Long = 0L,
+    messageId: MessageId = MessageIdFactory.create(),
     threadRoot: Long = 0L,
 ): MessageListItem {
     return MessageListItem(
@@ -46,7 +50,7 @@ internal fun fixtureMessageListItem(
         uniqueId = uniqueId,
         folderId = folderId,
         messageUid = messageUid,
-        databaseId = databaseId,
+        messageId = messageId,
         threadRoot = threadRoot,
         contactColor = -1,
     )

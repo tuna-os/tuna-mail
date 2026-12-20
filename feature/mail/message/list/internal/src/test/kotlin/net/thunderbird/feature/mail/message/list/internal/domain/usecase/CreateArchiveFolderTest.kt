@@ -11,7 +11,6 @@ import assertk.assertions.prop
 import com.fsck.k9.backend.api.FolderInfo
 import com.fsck.k9.mail.folders.FolderServerId
 import kotlin.test.Test
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -23,6 +22,8 @@ import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.feature.account.AccountId
 import net.thunderbird.feature.account.AccountIdFactory
+import net.thunderbird.feature.mail.folder.FolderId
+import net.thunderbird.feature.mail.folder.FolderIdFactory
 import net.thunderbird.feature.mail.folder.FolderType
 import net.thunderbird.feature.mail.folder.api.RemoteFolder
 import net.thunderbird.feature.mail.folder.api.SpecialFolderSelection
@@ -35,7 +36,6 @@ import net.thunderbird.feature.mail.message.list.internal.fakes.FakeLegacyAccoun
 import net.thunderbird.feature.mail.message.list.internal.fakes.FakeSpecialFolderUpdaterFactory
 import com.fsck.k9.mail.FolderType as LegacyFolderType
 
-@OptIn(ExperimentalUuidApi::class)
 @Suppress("MaxLineLength")
 class CreateArchiveFolderTest {
     @Test
@@ -332,6 +332,7 @@ class CreateArchiveFolderTest {
             // Arrange
             val accountUuid = Uuid.random().toHexString()
             val specialFolderUpdaterFactory = FakeSpecialFolderUpdaterFactory()
+            val remoteFolderId = FolderIdFactory.create()
             val testSubject = createTestSubject(
                 accountManager = FakeLegacyAccountManager(createAccountList(accountUuid)),
                 backendStorageFactory = FakeBackendStorageFactory(FakeBackendFolderUpdater()),
@@ -339,7 +340,12 @@ class CreateArchiveFolderTest {
                 specialFolderUpdaterFactory = specialFolderUpdaterFactory,
                 // The placeholder (id of the fake updater) is gone; the real folder has another id
                 remoteFolders = listOf(
-                    RemoteFolder(id = 777L, serverId = "tuta-folder-id", name = "TheFolder", type = FolderType.REGULAR),
+                    RemoteFolder(
+                        id = remoteFolderId,
+                        serverId = "tuta-folder-id",
+                        name = "TheFolder",
+                        type = FolderType.REGULAR,
+                    ),
                 ),
             )
 
@@ -352,7 +358,7 @@ class CreateArchiveFolderTest {
             // Assert
             assertThat(specialFolderUpdaterFactory.specialFolderUpdater.setSpecialFolderCalls)
                 .transform { calls -> calls.map { it.folderId } }
-                .containsExactly(777L)
+                .containsExactly(remoteFolderId)
         }
 
     @Test
@@ -361,15 +367,33 @@ class CreateArchiveFolderTest {
             // Arrange
             val accountUuid = Uuid.random().toHexString()
             val specialFolderUpdaterFactory = FakeSpecialFolderUpdaterFactory()
+            val placeholderId = FolderIdFactory.create()
+            val remoteFolderId = FolderIdFactory.create()
+            val backendFolderUpdater = object : FakeBackendFolderUpdater() {
+                override fun createFolders(folders: List<FolderInfo>): Set<FolderId> {
+                    super.createFolders(folders)
+                    return setOf(placeholderId)
+                }
+            }
             val testSubject = createTestSubject(
                 accountManager = FakeLegacyAccountManager(createAccountList(accountUuid)),
-                backendStorageFactory = FakeBackendStorageFactory(FakeBackendFolderUpdater()),
+                backendStorageFactory = FakeBackendStorageFactory(backendFolderUpdater),
                 remoteFolderCreatorOutcome = Outcome.success(RemoteFolderCreationOutcome.Success.Created),
                 specialFolderUpdaterFactory = specialFolderUpdaterFactory,
-                // The placeholder (id 1 from the fake updater) still exists next to the already existing remote folder
+                // The placeholder still exists next to the already existing remote folder
                 remoteFolders = listOf(
-                    RemoteFolder(id = 1L, serverId = "TheFolder", name = "TheFolder", type = FolderType.REGULAR),
-                    RemoteFolder(id = 777L, serverId = "tuta-folder-id", name = "TheFolder", type = FolderType.REGULAR),
+                    RemoteFolder(
+                        id = placeholderId,
+                        serverId = "TheFolder",
+                        name = "TheFolder",
+                        type = FolderType.REGULAR,
+                    ),
+                    RemoteFolder(
+                        id = remoteFolderId,
+                        serverId = "tuta-folder-id",
+                        name = "TheFolder",
+                        type = FolderType.REGULAR,
+                    ),
                 ),
             )
 
@@ -382,7 +406,7 @@ class CreateArchiveFolderTest {
             // Assert
             assertThat(specialFolderUpdaterFactory.specialFolderUpdater.setSpecialFolderCalls)
                 .transform { calls -> calls.map { it.folderId } }
-                .containsExactly(777L)
+                .containsExactly(remoteFolderId)
         }
 
     @OptIn(ExperimentalCoroutinesApi::class)
