@@ -12,6 +12,8 @@ permissions:
 jobs:
   security-codeql:
     name: CodeQL Scan
+    # 1.5x the ~49 min java-kotlin p95 (security-codeql.yml run history, e.g. run 49486617974), rounded up to 5 min.
+    timeout-minutes: 75
 
     permissions:
       # required to upload analysis results
