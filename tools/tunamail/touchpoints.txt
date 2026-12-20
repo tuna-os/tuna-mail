@@ -99,3 +99,6 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 # Cancel superseded main runs of the build and quality workflows per tuna-os/ci#28 (#108); nothing there publishes.
 # (.github/workflows/build-android.yml is listed above.)
 .github/workflows/quality-checks.yml
+
+# Cancel superseded runs of the check-only build-scripts workflow per tuna-os/ci#4 (#118); nothing there publishes.
+.github/workflows/build-scripts.yml
