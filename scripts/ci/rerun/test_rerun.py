@@ -61,5 +61,28 @@ class ClassifyTest(unittest.TestCase):
         self.assertFalse(rr.failed_before_on_sha("y", prior))
 
 
+class PlanTest(unittest.TestCase):
+    def run_plan(self, failed, logs, flaky=frozenset(), prior=()):
+        return rr.plan(failed, list(prior), set(flaky), lambda j: "", lambda j: logs[j["name"]])
+
+    def test_two_infra_jobs_both_eligible(self):
+        jobs = [{"name": "a"}, {"name": "b"}]
+        logs = {"a": "could not resolve host", "b": "runner lost"}
+        self.assertEqual(self.run_plan(jobs, logs), (["a", "b"], []))
+
+    def test_mixed_has_skipped(self):
+        jobs = [{"name": "a"}, {"name": "b"}]
+        logs = {"a": "could not resolve host", "b": "assertion failed"}
+        self.assertEqual(self.run_plan(jobs, logs), (["a"], ["b"]))
+
+    def test_early_log_noise_ignored(self):
+        log = "read timed out\n" + "line\n" * 200 + "test failed"
+        self.assertEqual(self.run_plan([{"name": "a"}], {"a": log}), ([], ["a"]))
+
+    def test_same_sha_skipped(self):
+        prior = [{"name": "a", "conclusion": "failure"}]
+        self.assertEqual(self.run_plan([{"name": "a"}], {"a": "runner lost"}, prior=prior), ([], ["a"]))
+
+
 if __name__ == "__main__":
     unittest.main()

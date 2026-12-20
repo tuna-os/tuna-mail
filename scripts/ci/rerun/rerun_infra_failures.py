@@ -65,6 +65,37 @@ def failed_before_on_sha(job_name, prior_jobs):
     return any(j["name"] == job_name and j.get("conclusion") == "failure" for j in prior_jobs)
 
 
+LOG_TAIL_LINES = 100
+
+
+def tail(text, n=LOG_TAIL_LINES):
+    """Only the end of the log: where the failing step reports its error.
+    Earlier output (passed steps, retried downloads) must not count."""
+    return "\n".join(text.splitlines()[-n:])
+
+
+def plan(failed, prior, flaky, fetch_annotations, fetch_logs):
+    """Return (eligible, skipped) lists of failed job names."""
+    eligible, skipped = [], []
+    for job in failed:
+        name = job["name"]
+        if failed_before_on_sha(name, prior):
+            print(f"skip {name}: already failed on this head SHA in another run")
+            skipped.append(name)
+            continue
+        text = ""
+        if name not in flaky:
+            text = fetch_annotations(job) + "\n" + tail(fetch_logs(job))
+        kind = classify(job, flaky, text)
+        if kind is None:
+            print(f"skip {name}: deterministic failure")
+            skipped.append(name)
+            continue
+        print(f"rerun {name}: classified {kind}")
+        eligible.append(name)
+    return eligible, skipped
+
+
 def gh(*args, check=True):
     r = subprocess.run(["gh", *args], capture_output=True, text=True)
     if check and r.returncode:
@@ -97,23 +128,19 @@ def main():
         if str(r["id"]) != run_id:
             prior += [j for page in api_json(f"repos/{repo}/actions/runs/{r['id']}/jobs") for j in page["jobs"]]
 
-    for job in failed:
-        name = job["name"]
-        if failed_before_on_sha(name, prior):
-            print(f"skip {name}: already failed on this head SHA in another run")
-            continue
-        text = ""
-        if name not in flaky:
-            ann = gh("api", f"repos/{repo}/check-runs/{job['id']}/annotations", check=False)
-            logs = gh("api", f"repos/{repo}/actions/jobs/{job['id']}/logs", check=False)
-            text = ann + "\n" + logs
-        kind = classify(job, flaky, text)
-        if kind is None:
-            print(f"skip {name}: deterministic failure")
-            continue
-        print(f"rerun {name}: classified {kind}")
-        if not dry:
-            gh("api", "-X", "POST", f"repos/{repo}/actions/jobs/{job['id']}/rerun")
+    eligible, skipped = plan(
+        failed, prior, flaky,
+        lambda job: gh("api", f"repos/{repo}/check-runs/{job['id']}/annotations", check=False),
+        lambda job: gh("api", f"repos/{repo}/actions/jobs/{job['id']}/logs", check=False),
+    )
+    if not eligible:
+        print("nothing to rerun")
+    elif skipped:
+        print("not rerunning: some failed jobs are deterministic, the run cannot go green")
+    elif not dry:
+        # One call: a rerun of a single job puts the run back in progress and
+        # GitHub rejects further per-job reruns while it is running.
+        gh("api", "-X", "POST", f"repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs")
     return 0
 
 
