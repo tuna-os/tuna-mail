@@ -1,8 +1,11 @@
 import datetime
+import os
 import unittest
 
 import classify
 
+FLAKY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "..", "..", "..", ".github", "flaky-jobs.yml")
 TODAY = datetime.date(2026, 12, 20)
 FLAKY = {"Quality - Lint": datetime.date(2027, 3, 20),
          "Old": datetime.date(2026, 1, 1)}
@@ -15,7 +18,7 @@ def job(name, *steps, conclusion="failure"):
 
 class ClassifyTest(unittest.TestCase):
     def test_parse_flaky_file(self):
-        with open("../../../.github/flaky-jobs.yml", encoding="utf-8") as fh:
+        with open(FLAKY_FILE, encoding="utf-8") as fh:
             parsed = classify.parse_flaky(fh.read())
         self.assertEqual(set(parsed), {"Quality - Lint", "Quality - Unit tests"})
 
@@ -39,6 +42,14 @@ class ClassifyTest(unittest.TestCase):
     def test_mixed_with_deterministic_not_rerun(self):
         j = [job("Quality - Lint", ("Run lint", "failure")),
              job("Compile", ("Run build", "failure"))]
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_timeout_cancelled_step_not_rerun(self):
+        j = [job("Quality - Lint", ("Run lint", "cancelled"))]
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_no_failed_step_not_infra(self):
+        j = [job("Compile", ("Run build", "success"))]
         self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
 
     def test_no_failures(self):

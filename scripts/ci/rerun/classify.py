@@ -31,8 +31,14 @@ def parse_flaky(text):
 
 def classify_job(job, flaky, today):
     """Return 'infra', 'flake' or 'deterministic' for one failed job."""
-    failed = [s for s in job.get("steps", []) if s.get("conclusion") == "failure"]
-    if not failed or all(INFRA_STEP.match(s["name"]) for s in failed):
+    steps = job.get("steps", [])
+    # A cancelled step means the job hit its timeout (or was cancelled):
+    # treat as deterministic, never as infra or flake.
+    if any(s.get("conclusion") == "cancelled" for s in steps):
+        return "deterministic"
+    failed = [s for s in steps if s.get("conclusion") == "failure"]
+    # No recorded failed step is unexplained, so it is not assumed to be infra.
+    if failed and all(INFRA_STEP.match(s["name"]) for s in failed):
         return "infra"
     expiry = flaky.get(job["name"])
     if expiry is not None and today <= expiry:
@@ -68,7 +74,7 @@ if __name__ == "__main__":
     today = datetime.datetime.now(datetime.timezone.utc).date()
     for j in jobs:
         if j.get("conclusion") == "failure":
-            print(f"{j['name']}: {classify_job(j, flaky, today)}")
+            print(f"job {j['name']!r}: {classify_job(j, flaky, today)}")
     rerun = should_rerun(jobs, flaky, today, attempt)
     print(f"rerun={rerun}")
     if rerun:
