@@ -31,7 +31,7 @@ jobs:
     name: Build - Common code
     # Run this job only when it would contribute to the cache
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ANDROID_PUSH_RUNNER != '') && vars.ANDROID_PUSH_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
 
     steps:
@@ -77,7 +77,7 @@ jobs:
 
   build-k9:
     name: Build - K9 application
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ANDROID_PUSH_RUNNER != '') && vars.ANDROID_PUSH_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - name: Checkout the repo
@@ -105,7 +105,7 @@ jobs:
 
   build-thunderbird:
     name: Build - Thunderbird application
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ANDROID_PUSH_RUNNER != '') && vars.ANDROID_PUSH_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - name: Checkout the repo
@@ -137,7 +137,7 @@ jobs:
 
   build-ui-catalog:
     name: Build - UI-catalog application
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ANDROID_PUSH_RUNNER != '') && vars.ANDROID_PUSH_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - name: Checkout the repo
@@ -153,7 +153,7 @@ jobs:
 
   quality-unit-test:
     name: Quality - Unit tests
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ANDROID_PUSH_RUNNER != '') && vars.ANDROID_PUSH_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - name: Checkout the repo
@@ -169,7 +169,7 @@ jobs:
 
   quality-lint:
     name: Quality - Lint
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ANDROID_PUSH_RUNNER != '') && vars.ANDROID_PUSH_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
     steps:
       - name: Checkout the repo
