@@ -30,7 +30,7 @@ The debug app's id is `org.tunaos.mail.debug`. Or download the `arm64-v8a` APK f
 [release](https://github.com/tuna-os/tuna-mail/releases) (`tunamail-v<version>` tags):
 
 ```bash
-adb install -r app-tunamail-arm64-v8a-release.apk
+adb install -r tuna-mail-<version>-arm64-v8a.apk
 ```
 
 The release app's id is `org.tunaos.mail`. Use the file name of the asset you downloaded. Where a step says
@@ -137,7 +137,7 @@ Sign-in code: `feature/tunamail/proton` (`ProtonSignInScreen`, `HumanVerificatio
     client.
 12. **Delete:** delete a message from the Inbox: it moves to Trash. Delete it from Trash: gone for good.
 13. **Empty Trash:** put a few messages in Trash and use the empty-folder action on Trash (and Spam). Both empty.
-    The action is refused on any other folder.
+    The menu action only appears when viewing Trash or Spam; the backend also refuses to empty any other folder.
 14. **Send:** send a message to a second test address. It arrives, and Proton files the copy in Sent (the app
     does not upload one).
 15. **Drafts:** save, edit and send a draft as for Tuta in section 2, step 11.
@@ -150,10 +150,10 @@ Sign-in code: `feature/tunamail/proton` (`ProtonSignInScreen`, `HumanVerificatio
 **Failure:** any step whose result is not as written; no way past the CAPTCHA; a blank WebView; a crash; a
 sign-in prompt right after signing in; messages that differ from the web client; polling slower than above.
 
-Useful log tags: `ProtonBackend`, `ProtonMessageSync`, `ProtonMailProvider`:
+Useful log tags: `ProtonBackend`, `ProtonBackendPusher`, `ProtonMessageSync`, `ProtonMailProvider`:
 
 ```bash
-adb logcat -v time -s ProtonBackend ProtonMessageSync ProtonMailProvider
+adb logcat -v time -s ProtonBackend ProtonBackendPusher ProtonMessageSync ProtonMailProvider
 ```
 
 ## 4. The session survives an app restart
@@ -216,3 +216,4 @@ That is a leaked credential: report it as a security problem in a private report
 3. Attach the `adb logcat` excerpt around the failure, and remove everything private from it first: mail
    addresses, tokens, session data, account UUIDs, passwords and codes, and message subjects and bodies. Never
    attach a session file or its contents.
+
