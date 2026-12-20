@@ -138,6 +138,16 @@ and no Tuna Mail app. If it would, it goes upstream.
 5. **Shipping it in the fork early (optional):** merge the same branch into our `main`. Don't
    cherry-pick: a merge keeps the commit identity, so the upstream merge later resolves cleanly.
 
+## CI triggers
+
+Build - Android and Quality - Checks run on pull requests and on pushes to `main` only when a
+change touches something other than docs, Markdown, repository metadata or `.github/`. Docs-only and
+CI-only changes no longer run them. The exceptions are `.github/actions/**`, `.github/ci-gradle.properties`, `.github/ci-resolve-dependencies.init.gradle.kts` (build-android only)
+and the workflow's own file, which still trigger a run. When a workflow file changes, only that
+workflow runs. Validate - Gradle Wrapper runs only when the wrapper changes, and Validate - Workflows
+only when `.github/**` or `scripts/ci/**` changes. No check is required for merging, so these
+filters cannot leave a check pending.
+
 ## Building
 
 The build host for this fork is a shared machine with little free memory, so builds run in one
