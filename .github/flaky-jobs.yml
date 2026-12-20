@@ -1,0 +1,16 @@
+# Flake quarantine list, read by .github/workflows/ci-rerun.yml.
+#
+# A failed job listed here (and not past its expiry date) may be rerun once
+# automatically. Listing a job NEVER removes it from the required checks: it
+# only allows one classified rerun. Expired entries stop matching, so every
+# entry needs a tracking issue and an expiry date. Dropping a required gate
+# needs a maintainer decision (see tuna-os/ci docs/rerun-policy.md).
+#
+# Keep the format flat: `- name:` followed by `issue:` and `expires:` lines.
+jobs:
+  - name: Quality - Lint
+    issue: https://github.com/tuna-os/tuna-mail/issues/115
+    expires: 2027-03-20
+  - name: Quality - Unit tests
+    issue: https://github.com/tuna-os/tuna-mail/issues/115
+    expires: 2027-03-20

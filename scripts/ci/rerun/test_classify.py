@@ -1,0 +1,49 @@
+import datetime
+import unittest
+
+import classify
+
+TODAY = datetime.date(2026, 12, 20)
+FLAKY = {"Quality - Lint": datetime.date(2027, 3, 20),
+         "Old": datetime.date(2026, 1, 1)}
+
+
+def job(name, *steps, conclusion="failure"):
+    return {"name": name, "conclusion": conclusion,
+            "steps": [{"name": n, "conclusion": c} for n, c in steps]}
+
+
+class ClassifyTest(unittest.TestCase):
+    def test_parse_flaky_file(self):
+        with open("../../../.github/flaky-jobs.yml", encoding="utf-8") as fh:
+            parsed = classify.parse_flaky(fh.read())
+        self.assertEqual(set(parsed), {"Quality - Lint", "Quality - Unit tests"})
+
+    def test_listed_flake_reruns_once(self):
+        j = [job("Quality - Lint", ("Run lint", "failure"))]
+        self.assertTrue(classify.should_rerun(j, FLAKY, TODAY, 1))
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 2))
+
+    def test_deterministic_red_not_rerun(self):
+        j = [job("Compile", ("Run build", "failure"))]
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_expired_entry_not_rerun(self):
+        j = [job("Old", ("Run tests", "failure"))]
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_infra_failure_rerun(self):
+        j = [job("Compile", ("Set up job", "failure"))]
+        self.assertTrue(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_mixed_with_deterministic_not_rerun(self):
+        j = [job("Quality - Lint", ("Run lint", "failure")),
+             job("Compile", ("Run build", "failure"))]
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_no_failures(self):
+        self.assertFalse(classify.should_rerun([], FLAKY, TODAY, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()
