@@ -1,0 +1,125 @@
+---
+name: Report - Actions cache
+
+# Measurement tool for tuna-os/tuna-mail#98 (Actions cache pressure): reports
+# cache usage, size per key prefix, and the Gradle cache hit rate of recent
+# Build - Android runs on main. Read-only; the numbers are also placed in the
+# artifact name so they show up wherever only artifact names are reported.
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  report:
+    name: Report Actions cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    steps:
+      - name: Collect cache statistics
+        id: report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # (1) Repository cache usage
+          usage=$(gh api "repos/$REPO/actions/cache/usage")
+          total_gb=$(jq -r '(.active_caches_size_in_bytes / 1073741824 * 10 | round / 10)' <<<"$usage")
+          usage_count=$(jq -r '.active_caches_count' <<<"$usage")
+
+          # (2) Per-cache listing, grouped by key prefix (trailing hash and
+          # optional run id stripped)
+          caches=$(gh api --paginate "repos/$REPO/actions/caches?per_page=100" \
+            --jq '.actions_caches[] | {key, size: .size_in_bytes}' | jq -s '.')
+          list_count=$(jq 'length' <<<"$caches")
+          by_prefix=$(jq -c '
+            map(.prefix = (.key | sub("[0-9a-f]{32,}(-[0-9]+)?$"; "")))
+            | group_by(.prefix)
+            | map({prefix: .[0].prefix, caches: length,
+                   gb: ((map(.size) | add) / 1073741824 * 100 | round / 100)})
+            | sort_by(-.gb)' <<<"$caches")
+          old_runid=$(jq '[.[] | select(.key | test("-[0-9a-f]{64}-[0-9]+$"))] | length' <<<"$caches")
+
+          # (3) Wall time and Gradle cache hits of recent Build - Android runs on main
+          runs=$(gh run list --repo "$REPO" --workflow build-android.yml --branch main \
+            --status completed --limit 10 --json databaseId,createdAt,updatedAt,conclusion)
+          run_rows="[]"
+          tot_jobs=0
+          tot_restored=0
+          tot_exact=0
+          unknown=0
+          for id in $(jq -r '.[].databaseId' <<<"$runs"); do
+            wall=$(jq -r --argjson id "$id" '.[] | select(.databaseId == $id)
+              | (((.updatedAt | fromdateiso8601) - (.createdAt | fromdateiso8601)) / 60 * 10 | round / 10)' <<<"$runs")
+            conclusion=$(jq -r --argjson id "$id" '.[] | select(.databaseId == $id) | .conclusion' <<<"$runs")
+            if log=$(gh run view "$id" --repo "$REPO" --log 2>/dev/null); then
+              jobs_n=$(awk -F'\t' '$2 ~ /Setup Gradle environment/ {print $1}' <<<"$log" | sort -u | wc -l)
+              restored=$(grep -c 'Cache restored from key' <<<"$log" || true)
+              exact=$(grep -c 'Cache hit for: ' <<<"$log" || true)
+              tot_jobs=$((tot_jobs + jobs_n))
+              tot_restored=$((tot_restored + restored))
+              tot_exact=$((tot_exact + exact))
+            else
+              jobs_n=unknown
+              restored=unknown
+              exact=unknown
+              unknown=$((unknown + 1))
+            fi
+            run_rows=$(jq -c --argjson id "$id" --argjson wall "$wall" --arg c "$conclusion" \
+              --arg j "$jobs_n" --arg r "$restored" --arg e "$exact" \
+              '. + [{run: $id, conclusion: $c, wall_min: $wall, jobs: $j, restored: $r, exact_hits: $e}]' <<<"$run_rows")
+          done
+          median=$(jq -r 'map(.wall_min) | sort | if length == 0 then "unknown"
+            elif length % 2 == 1 then .[length / 2 | floor]
+            else ((.[length / 2 - 1] + .[length / 2]) / 2) end' <<<"$run_rows")
+
+          {
+            echo "## Actions cache report"
+            echo ""
+            echo "| Metric | Value |"
+            echo "| --- | --- |"
+            echo "| Active cache size (GB) | $total_gb |"
+            echo "| Active cache count (usage API) | $usage_count |"
+            echo "| Caches listed | $list_count |"
+            echo "| Keys in old run-id form | $old_runid |"
+            echo "| Gradle restores, exact hit / restored / jobs (last 10 main runs) | $tot_exact / $tot_restored / $tot_jobs |"
+            echo "| Runs whose log could not be fetched | $unknown |"
+            echo "| Median wall time (min) | $median |"
+            echo ""
+            echo "### GB per key prefix"
+            echo ""
+            echo "| Prefix | Caches | GB |"
+            echo "| --- | --- | --- |"
+            jq -r '.[] | "| `\(.prefix)` | \(.caches) | \(.gb) |"' <<<"$by_prefix"
+            echo ""
+            echo "### Build - Android runs on main"
+            echo ""
+            echo "| Run | Conclusion | Wall (min) | Jobs | Restored | Exact hits |"
+            echo "| --- | --- | --- | --- | --- | --- |"
+            jq -r '.[] | "| \(.run) | \(.conclusion) | \(.wall_min) | \(.jobs) | \(.restored) | \(.exact_hits) |"' <<<"$run_rows"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          jq -n --argjson gb "$total_gb" --argjson usage_count "$usage_count" \
+            --argjson list_count "$list_count" --argjson old "$old_runid" \
+            --argjson prefixes "$by_prefix" --argjson runs "$run_rows" \
+            --argjson jobs "$tot_jobs" --argjson restored "$tot_restored" \
+            --argjson exact "$tot_exact" --arg median "$median" \
+            '{total_gb: $gb, usage_count: $usage_count, listed_count: $list_count,
+              old_runid_keys: $old, by_prefix: $prefixes, runs: $runs,
+              jobs: $jobs, restored: $restored, exact_hits: $exact,
+              median_wall_min: $median}' > report.json
+
+          name="cache-${total_gb}gb-${usage_count}caches-hit-${tot_exact}of${tot_restored}-of${tot_jobs}-wall-${median}m"
+          echo "artifact_name=$(tr -c 'A-Za-z0-9._\n-' '_' <<<"$name")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.report.outputs.artifact_name }}
+          path: report.json
+          retention-days: 7
