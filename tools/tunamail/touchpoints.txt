@@ -95,3 +95,7 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 .github/workflows/pr-sentinel-autoclose.yml
 .github/workflows/security-fluidscan.yml
 .github/workflows/security-scorecard.yml
+
+# Cancel superseded main runs of the build and quality workflows per tuna-os/ci#28 (#108); nothing there publishes.
+# (.github/workflows/build-android.yml is listed above.)
+.github/workflows/quality-checks.yml
