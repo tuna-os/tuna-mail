@@ -5,16 +5,35 @@ on:
   push:
     branches:
       - main
+    paths:
+      - '**'
+      - '!.idea/**'
+      - '!.gitattributes'
+      - '!.gitignore'
+      - '!.gitmodules'
+      - '!**.md'
+      - '!LICENSE'
+      - '!NOTICE'
+      - '!docs/**'
+      - '!.github/**'
+      - '.github/workflows/quality-checks.yml'
+      - '.github/actions/**'
+      - '.github/ci-gradle.properties'
   pull_request:
-    paths-ignore:
-      - '.idea/**'
-      - '.gitattributes'
-      - '.github/**.json'
-      - '.gitignore'
-      - '.gitmodules'
-      - '**.md'
-      - 'LICENSE'
-      - 'NOTICE'
+    paths:
+      - '**'
+      - '!.idea/**'
+      - '!.gitattributes'
+      - '!.gitignore'
+      - '!.gitmodules'
+      - '!**.md'
+      - '!LICENSE'
+      - '!NOTICE'
+      - '!docs/**'
+      - '!.github/**'
+      - '.github/workflows/quality-checks.yml'
+      - '.github/actions/**'
+      - '.github/ci-gradle.properties'
 
 concurrency:
   group: quality-checks-${{ github.ref }}-${{ github.event.pull_request.number || 'no-pr' }}
