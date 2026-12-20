@@ -19,6 +19,7 @@ on:
       - '.github/workflows/build-android.yml'
       - '.github/actions/**'
       - '.github/ci-gradle.properties'
+      - '.github/ci-resolve-dependencies.init.gradle.kts'
   pull_request:
     paths:
       - '**'
@@ -34,6 +35,7 @@ on:
       - '.github/workflows/build-android.yml'
       - '.github/actions/**'
       - '.github/ci-gradle.properties'
+      - '.github/ci-resolve-dependencies.init.gradle.kts'
 
 permissions:
   contents: read

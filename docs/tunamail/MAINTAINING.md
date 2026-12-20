@@ -142,7 +142,7 @@ and no Tuna Mail app. If it would, it goes upstream.
 
 Build - Android and Quality - Checks run on pull requests and on pushes to `main` only when a
 change touches something other than docs, Markdown, repository metadata or `.github/`. Docs-only and
-CI-only changes no longer run them. The exceptions are `.github/actions/**`, `.github/ci-gradle.properties`
+CI-only changes no longer run them. The exceptions are `.github/actions/**`, `.github/ci-gradle.properties`, `.github/ci-resolve-dependencies.init.gradle.kts` (build-android only)
 and the workflow's own file, which still trigger a run. When a workflow file changes, only that
 workflow runs. Validate - Gradle Wrapper runs only when the wrapper changes, and Validate - Workflows
 only when `.github/**` or `scripts/ci/**` changes. No check is required for merging, so these
