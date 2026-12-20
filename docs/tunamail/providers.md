@@ -56,6 +56,8 @@ Linking them makes every Tuna Mail build GPL-3.0-or-later as a whole (see NOTICE
   `PROTON`) and no password; its session stays in the session store and never leaves the device. Importing it
   asks for no password: the imported account has no session, so its first sync reports a sign-in problem and
   the notification opens the provider's sign-in.
+- **Checking on a device** — [device-verification.md](device-verification.md) is the runbook for trying both
+  providers on a phone with test accounts, including the session store.
 - **Upstream seams** — listed with their reasons in `tools/tunamail/touchpoints.txt`.
 
 ## Tuta
