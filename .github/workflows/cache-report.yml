@@ -58,7 +58,7 @@ jobs:
               | (((.updatedAt | fromdateiso8601) - (.createdAt | fromdateiso8601)) / 60 * 10 | round / 10)' <<<"$runs")
             conclusion=$(jq -r --argjson id "$id" '.[] | select(.databaseId == $id) | .conclusion' <<<"$runs")
             if log=$(gh run view "$id" --repo "$REPO" --log 2>/dev/null); then
-              jobs_n=$(awk -F'\t' '$2 ~ /Restore Gradle cache/ {print $1}' <<<"$log" | sort -u | wc -l)
+              jobs_n=$(awk -F'\t' '$2 ~ /Setup Gradle environment/ {print $1}' <<<"$log" | sort -u | wc -l)
               restored=$(grep -c 'Cache restored from key' <<<"$log" || true)
               exact=$(grep -c 'Cache hit for: ' <<<"$log" || true)
               tot_jobs=$((tot_jobs + jobs_n))
