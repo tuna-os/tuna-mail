@@ -95,3 +95,6 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 .github/workflows/pr-sentinel-autoclose.yml
 .github/workflows/security-fluidscan.yml
 .github/workflows/security-scorecard.yml
+
+# Run the flaky-jobs quarantine checker in CI per tuna-os/ci#33 rerun policy (#109).
+.github/workflows/validate-workflows.yml
