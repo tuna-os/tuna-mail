@@ -99,7 +99,7 @@ and no Tuna Mail app. If it would, it goes upstream.
 
 ## Keeping up with upstream
 
-- **Automatic:** `.github/workflows/tunamail-upstream-sync.yml` runs daily, and on demand. It:
+- **Automatic:** `.github/workflows/tunamail-upstream-sync.yml` runs weekly (Mondays), and on demand. It:
   1. fetches `thunderbird/thunderbird-android` `main`;
   2. merges it into our `main` with a merge commit;
   3. runs the touchpoint check, then `./gradlew :app-tunamail:assembleDebug
