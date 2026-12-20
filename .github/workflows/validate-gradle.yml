@@ -4,9 +4,10 @@ name: Validate - Gradle Wrapper
 on:
   pull_request:
     paths:
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'gradle/wrapper/**'
+      - '**/gradlew'
+      - '**/gradlew.bat'
+      - '**/gradle-wrapper.jar'
+      - '**/gradle/wrapper/**'
       - '.github/workflows/validate-gradle.yml'
 
 concurrency:
