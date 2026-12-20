@@ -36,8 +36,8 @@ on:
       - '.github/ci-gradle.properties'
 
 concurrency:
-  group: quality-checks-${{ github.ref }}-${{ github.event.pull_request.number || 'no-pr' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

@@ -42,8 +42,8 @@ env:
   CI_CHECK_RELEASE_BUILDS: 'false'
 
 concurrency:
-  group: android-ci-${{ github.ref }}-${{ github.event.pull_request.number || 'no-pr' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-common:
@@ -74,6 +74,12 @@ jobs:
 
       - name: Assemble common
         run: ./gradlew :app-common:assemble
+
+      - name: Download all dependencies
+        continue-on-error: true
+        run: |
+          ./gradlew --init-script .github/ci-resolve-dependencies.init.gradle.kts resolveAllDependencies \
+                    -Dorg.gradle.unsafe.isolated-projects=false --no-configuration-cache
 
       - name: Show disk usage
         uses: ./.github/actions/disk-usage

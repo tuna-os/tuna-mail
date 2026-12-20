@@ -42,7 +42,7 @@ app-common/src/main/kotlin/net/thunderbird/app/common/feature/mail/AppCommonFeat
 # - SteppedSearch (a new file in backend/api/src/main/java/net/thunderbird/backend/api/search): backends whose
 #   server search is a scan the server resumes from a cursor run one step at a time, so remote search shows what
 #   it found and lets the user search further, instead of holding the list until the whole folder is searched.
-legacy/message/src/main/java/app/k9mail/legacy/message/controller/MessagingListener.java
+legacy/message/src/main/java/app/k9mail/legacy/message/controller/MessagingListener.kt
 legacy/core/src/main/java/com/fsck/k9/controller/MessagingController.kt
 legacy/core/src/main/java/com/fsck/k9/controller/MessagingControllerWrapper.kt
 legacy/core/src/test/java/com/fsck/k9/controller/MessagingControllerTest.java
@@ -100,3 +100,10 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 .github/workflows/pr-sentinel-autoclose.yml
 .github/workflows/security-fluidscan.yml
 .github/workflows/security-scorecard.yml
+
+# Cancel superseded main runs of the build and quality workflows per tuna-os/ci#28 (#108); nothing there publishes.
+# (.github/workflows/build-android.yml is listed above.)
+.github/workflows/quality-checks.yml
+
+# Cancel superseded runs of the check-only build-scripts workflow per tuna-os/ci#4 (#118); nothing there publishes.
+.github/workflows/build-scripts.yml
