@@ -14,11 +14,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from check_flaky_jobs import parse  # noqa: E402
 
+# Specific failure messages only. Generic substrings such as "the hosted
+# runner", "runner lost" or "read timed out" match benign mentions and must
+# not classify a deterministic log as infra. The lost-runner case is covered
+# by the specific "lost communication with the server" message below.
 INFRA_PATTERNS = (
     "the runner has received a shutdown signal",
     "lost communication with the server",
-    "the hosted runner",
-    "runner lost",
     "connection timed out",
     "connection reset by peer",
     "i/o timeout",
@@ -32,7 +34,6 @@ INFRA_PATTERNS = (
     "502 bad gateway",
     "504 gateway timeout",
     "toomanyrequests",
-    "read timed out",
 )
 
 
@@ -96,6 +97,48 @@ def plan(failed, prior, flaky, fetch_annotations, fetch_logs):
     return eligible, skipped
 
 
+def check_run_id(job):
+    """Return the check-run id parsed from job['check_run_url'], or None.
+
+    The jobs API job id (job['id']) is not a check-run id; annotations
+    must be fetched with the id from check_run_url.
+    """
+    url = job.get("check_run_url", "") or ""
+    part = url.rstrip("/").rsplit("/", 1)[-1]
+    return part if part.isdigit() else None
+
+
+def should_rerun(eligible, skipped):
+    """Return True when at least one failed job classified eligible.
+
+    Per-job reruns recover eligible infra/flake jobs even when other
+    failed jobs are deterministic. `skipped` stays explicit so call sites
+    show the safety decision.
+    """
+    _ = skipped
+    return bool(eligible)
+
+
+def eligible_job_ids(failed, eligible):
+    """Map eligible job names to Actions job ids, in plan order."""
+    by_name = {}
+    for job in failed:
+        by_name.setdefault(job["name"], job["id"])
+    return [by_name[name] for name in eligible if name in by_name]
+
+
+def rerun_jobs(repo, job_ids, dry, gh_call):
+    """Rerun exactly the given job ids via the per-job rerun API.
+
+    Never calls the blanket rerun-failed-jobs endpoint, so unclassified
+    jobs (e.g. timed_out) are never rerun.
+    """
+    for job_id in job_ids:
+        if not dry:
+            gh_call("api", "-X", "POST", f"repos/{repo}/actions/jobs/{job_id}/rerun")
+    return list(job_ids)
+
+
 def gh(*args, check=True):
     r = subprocess.run(["gh", *args], capture_output=True, text=True)
     if check and r.returncode:
@@ -118,6 +161,8 @@ def main():
         flaky = active_flaky_jobs(parse(fh.read()), repo, datetime.date.today())
 
     jobs = [j for page in api_json(f"repos/{repo}/actions/runs/{run_id}/jobs") for j in page["jobs"]]
+    # Only conclusion == failure is ever rerun. Other conclusions
+    # (timed_out, cancelled, ...) are conservatively never rerun.
     failed = [j for j in jobs if j.get("conclusion") == "failure"]
 
     prior = []
@@ -128,19 +173,23 @@ def main():
         if str(r["id"]) != run_id:
             prior += [j for page in api_json(f"repos/{repo}/actions/runs/{r['id']}/jobs") for j in page["jobs"]]
 
-    eligible, skipped = plan(
-        failed, prior, flaky,
-        lambda job: gh("api", f"repos/{repo}/check-runs/{job['id']}/annotations", check=False),
-        lambda job: gh("api", f"repos/{repo}/actions/jobs/{job['id']}/logs", check=False),
-    )
-    if not eligible:
+    def fetch_annotations(job):
+        cid = check_run_id(job)
+        if not cid:
+            return ""
+        return gh("api", f"repos/{repo}/check-runs/{cid}/annotations", check=False)
+
+    def fetch_logs(job):
+        return gh("api", f"repos/{repo}/actions/jobs/{job['id']}/logs", check=False)
+
+    eligible, skipped = plan(failed, prior, flaky, fetch_annotations, fetch_logs)
+    if not should_rerun(eligible, skipped):
         print("nothing to rerun")
-    elif skipped:
-        print("not rerunning: some failed jobs are deterministic, the run cannot go green")
-    elif not dry:
-        # One call: a rerun of a single job puts the run back in progress and
-        # GitHub rejects further per-job reruns while it is running.
-        gh("api", "-X", "POST", f"repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs")
+        return 0
+    if skipped:
+        print(f"rerunning {len(eligible)} eligible job(s); leaving {len(skipped)} deterministic job(s)")
+    job_ids = eligible_job_ids(failed, eligible)
+    rerun_jobs(repo, job_ids, dry, gh)
     return 0
 
 
