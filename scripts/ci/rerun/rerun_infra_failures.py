@@ -21,8 +21,6 @@ from check_flaky_jobs import parse  # noqa: E402
 INFRA_PATTERNS = (
     "the runner has received a shutdown signal",
     "lost communication with the server",
-    "connection timed out",
-    "connection reset by peer",
     "i/o timeout",
     "tls handshake timeout",
     "temporary failure in name resolution",
@@ -36,10 +34,29 @@ INFRA_PATTERNS = (
     "toomanyrequests",
 )
 
+# An email client's own tests can fail with these messages, so they count only
+# when the same or the previous line shows a tool fetching something.
+CONNECTION_PATTERNS = ("connection timed out", "connection reset by peer")
+FETCH_CONTEXT = (
+    "curl: (",
+    "unable to access",  # git
+    "could not get",  # Gradle
+    "could not download",  # Gradle
+    "dial tcp",  # Go tools
+    "read tcp",  # Go tools
+)
+
 
 def is_infra(text):
     low = text.lower()
-    return any(p in low for p in INFRA_PATTERNS)
+    if any(p in low for p in INFRA_PATTERNS):
+        return True
+    previous = ""
+    for line in low.splitlines():
+        if any(p in line for p in CONNECTION_PATTERNS) and any(c in previous + "\n" + line for c in FETCH_CONTEXT):
+            return True
+        previous = line
+    return False
 
 
 def active_flaky_jobs(entries, repo, today):
@@ -75,11 +92,15 @@ def tail(text, n=LOG_TAIL_LINES):
     return "\n".join(text.splitlines()[-n:])
 
 
-def plan(failed, prior, flaky, fetch_annotations, fetch_logs):
-    """Return (eligible, skipped) lists of failed job names."""
+def plan(unsuccessful, prior, flaky, fetch_annotations, fetch_logs):
+    """Return (eligible, skipped) lists of unsuccessful job names."""
     eligible, skipped = [], []
-    for job in failed:
+    for job in unsuccessful:
         name = job["name"]
+        if job.get("conclusion") != "failure":
+            print(f"skip {name}: conclusion {job.get('conclusion')} is never rerun")
+            skipped.append(name)
+            continue
         if failed_before_on_sha(name, prior):
             print(f"skip {name}: already failed on this head SHA in another run")
             skipped.append(name)
@@ -111,9 +132,9 @@ def check_run_id(job):
 def should_rerun(eligible, skipped):
     """Return True when at least one failed job classified eligible.
 
-    Per-job reruns recover eligible infra/flake jobs even when other
-    failed jobs are deterministic. `skipped` stays explicit so call sites
-    show the safety decision.
+    An eligible infra/flake job is recovered even when other failed jobs
+    are deterministic. `skipped` stays explicit so call sites show the
+    safety decision.
     """
     _ = skipped
     return bool(eligible)
@@ -127,16 +148,17 @@ def eligible_job_ids(failed, eligible):
     return [by_name[name] for name in eligible if name in by_name]
 
 
-def rerun_jobs(repo, job_ids, dry, gh_call):
-    """Rerun exactly the given job ids via the per-job rerun API.
+def rerun_path(repo, run_id, job_ids, skipped):
+    """Return the API path of the one rerun request a run accepts.
 
-    Never calls the blanket rerun-failed-jobs endpoint, so unclassified
-    jobs (e.g. timed_out) are never rerun.
+    The first rerun request puts the whole run back in progress, and GitHub
+    rejects any further one. So rerun all unsuccessful jobs together, but only
+    when every one of them is eligible; otherwise rerun just the first
+    eligible job, because the API cannot rerun a chosen subset.
     """
-    for job_id in job_ids:
-        if not dry:
-            gh_call("api", "-X", "POST", f"repos/{repo}/actions/jobs/{job_id}/rerun")
-    return list(job_ids)
+    if skipped:
+        return f"repos/{repo}/actions/jobs/{job_ids[0]}/rerun"
+    return f"repos/{repo}/actions/runs/{run_id}/rerun-failed-jobs"
 
 
 def gh(*args, check=True):
@@ -161,9 +183,9 @@ def main():
         flaky = active_flaky_jobs(parse(fh.read()), repo, datetime.date.today())
 
     jobs = [j for page in api_json(f"repos/{repo}/actions/runs/{run_id}/jobs") for j in page["jobs"]]
-    # Only conclusion == failure is ever rerun. Other conclusions
-    # (timed_out, cancelled, ...) are conservatively never rerun.
-    failed = [j for j in jobs if j.get("conclusion") == "failure"]
+    # Everything rerun-failed-jobs could restart. plan() makes only
+    # conclusion == failure eligible; timed_out, cancelled, ... are skipped.
+    unsuccessful = [j for j in jobs if j.get("conclusion") not in ("success", "skipped", "neutral")]
 
     prior = []
     runs = api_json(
@@ -171,7 +193,9 @@ def main():
     )
     for r in (r for page in runs for r in page["workflow_runs"]):
         if str(r["id"]) != run_id:
-            prior += [j for page in api_json(f"repos/{repo}/actions/runs/{r['id']}/jobs") for j in page["jobs"]]
+            # filter=all: also count failures of attempts that a later attempt recovered.
+            path = f"repos/{repo}/actions/runs/{r['id']}/jobs?filter=all"
+            prior += [j for page in api_json(path) for j in page["jobs"]]
 
     def fetch_annotations(job):
         cid = check_run_id(job)
@@ -182,14 +206,16 @@ def main():
     def fetch_logs(job):
         return gh("api", f"repos/{repo}/actions/jobs/{job['id']}/logs", check=False)
 
-    eligible, skipped = plan(failed, prior, flaky, fetch_annotations, fetch_logs)
+    eligible, skipped = plan(unsuccessful, prior, flaky, fetch_annotations, fetch_logs)
     if not should_rerun(eligible, skipped):
         print("nothing to rerun")
         return 0
-    if skipped:
-        print(f"rerunning {len(eligible)} eligible job(s); leaving {len(skipped)} deterministic job(s)")
-    job_ids = eligible_job_ids(failed, eligible)
-    rerun_jobs(repo, job_ids, dry, gh)
+    if skipped and len(eligible) > 1:
+        print(f"one rerun request per run; eligible but not rerun: {', '.join(eligible[1:])}")
+    path = rerun_path(repo, run_id, eligible_job_ids(unsuccessful, eligible), skipped)
+    print(f"{'dry run: ' if dry else ''}POST {path}")
+    if not dry:
+        gh("api", "-X", "POST", path)
     return 0
 
 
