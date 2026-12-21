@@ -38,6 +38,11 @@ jobs:
           # shellcheck disable=SC2086 # optional flags, omitted when empty
           bash scripts/ci/validate-github-actions-pinned.sh $DRY_RUN $DEBUG
 
+      - name: Check the flake quarantine list
+        run: |
+          python3 -I scripts/ci/rerun/test_check_flaky_jobs.py
+          python3 -I scripts/ci/rerun/check_flaky_jobs.py .github/flaky-jobs.yml
+
       - name: Download actionlint
         env:
           ACTIONLINT_VERSION: 1.7.12
