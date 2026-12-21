@@ -48,6 +48,33 @@ class ClassifyTest(unittest.TestCase):
         j = [job("Quality - Lint", ("Run lint", "cancelled"))]
         self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
 
+    def test_job_level_timed_out_not_rerun(self):
+        j = [job("Quality - Lint", ("Run lint", "failure"),
+                 conclusion="timed_out")]
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_job_level_cancelled_not_rerun(self):
+        j = [job("Quality - Lint", ("Run lint", "failure"),
+                 conclusion="cancelled")]
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_job_level_action_required_not_rerun(self):
+        j = [job("Quality - Lint", ("Run lint", "failure"),
+                 conclusion="action_required")]
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_timed_out_mixed_with_flake_not_rerun(self):
+        j = [job("Quality - Lint", ("Run lint", "failure")),
+             job("Compile", ("Run build", "failure"),
+                 conclusion="timed_out")]
+        self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
+    def test_success_and_skipped_ignored(self):
+        j = [job("Quality - Lint", ("Run lint", "failure")),
+             job("Other", ("Run x", "success"), conclusion="success"),
+             job("Skipped", conclusion="skipped")]
+        self.assertTrue(classify.should_rerun(j, FLAKY, TODAY, 1))
+
     def test_no_failed_step_not_infra(self):
         j = [job("Compile", ("Run build", "success"))]
         self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))

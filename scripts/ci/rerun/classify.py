@@ -30,7 +30,11 @@ def parse_flaky(text):
 
 
 def classify_job(job, flaky, today):
-    """Return 'infra', 'flake' or 'deterministic' for one failed job."""
+    """Return 'infra', 'flake' or 'deterministic' for one unsuccessful job."""
+    # A job-level timeout, cancellation, or required action is deterministic:
+    # never infra, never flake, never rerun.
+    if job.get("conclusion") in ("timed_out", "cancelled", "action_required"):
+        return "deterministic"
     steps = job.get("steps", [])
     # A cancelled step means the job hit its timeout (or was cancelled):
     # treat as deterministic, never as infra or flake.
@@ -47,13 +51,15 @@ def classify_job(job, flaky, today):
 
 
 def should_rerun(jobs, flaky, today, run_attempt):
-    """At most one rerun, and only if every failed job is infra or flake."""
+    """At most one rerun, and only if every unsuccessful job is infra/flake."""
     if run_attempt > 1:
         return False
-    failed = [j for j in jobs if j.get("conclusion") == "failure"]
-    if not failed:
+    unsuccessful = [j for j in jobs
+                    if j.get("conclusion") not in ("success", "skipped")]
+    if not unsuccessful:
         return False
-    return all(classify_job(j, flaky, today) != "deterministic" for j in failed)
+    return all(classify_job(j, flaky, today) != "deterministic"
+               for j in unsuccessful)
 
 
 if __name__ == "__main__":
@@ -73,7 +79,7 @@ if __name__ == "__main__":
     jobs = [j for page in json.loads(out) for j in page["jobs"]]
     today = datetime.datetime.now(datetime.timezone.utc).date()
     for j in jobs:
-        if j.get("conclusion") == "failure":
+        if j.get("conclusion") not in ("success", "skipped"):
             print(f"job {j['name']!r}: {classify_job(j, flaky, today)}")
     rerun = should_rerun(jobs, flaky, today, attempt)
     print(f"rerun={rerun}")
