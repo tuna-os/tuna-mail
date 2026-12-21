@@ -109,3 +109,6 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 
 # Cancel superseded runs of the check-only build-scripts workflow per tuna-os/ci#4 (#118); nothing there publishes.
 .github/workflows/build-scripts.yml
+
+# Runs the CI rerun classifier's tests (scripts/ci/rerun, ci-rerun.yml) with the other Python script tests.
+scripts/test_python_scripts.sh

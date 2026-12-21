@@ -1,15 +1,31 @@
-# Flake quarantine list for the rerun policy (tuna-os/ci#33).
+# Flake quarantine list for the rerun policy (tuna-os/ci#33, docs/rerun-policy.md there).
 #
-# A failed job listed here may be rerun once by .github/workflows/rerun-infra-failures.yml.
-# Listing a job never skips or removes it as a gate.
+# Read by .github/workflows/ci-rerun.yml (`name`, `expires`) and by
+# .github/workflows/rerun-infra-failures.yml (`job`, `repo`, `expires`).
 #
-# Entry fields (flat `key: value` lines, one `- job:` per entry):
-#   job                - exact job name as shown in the Actions run
+# A failed job listed here (and not past its expiry date) may be rerun once
+# automatically. Listing a job NEVER skips it or removes it from the required
+# checks: it only allows one classified rerun. Dropping a required gate needs a
+# maintainer decision.
+#
+# Entry fields (flat `key: value` lines, one `- name:` per entry):
+#   name               - exact job name as shown in the Actions run
+#   job                - same value as name
 #   repo               - owner/name the flake was observed in
 #   issue              - tracking issue URL or owner/name#number
-#   expires            - YYYY-MM-DD; expired entries must be removed or re-justified
+#   expires            - YYYY-MM-DD; expired entries stop matching and must be removed or re-justified
 #   required           - optional, true when the job is a required gate
 #   maintainer_decision - link to the recorded maintainer decision; mandatory when required: true
 #
 # Validated by scripts/ci/rerun/check_flaky_jobs.py (run in validate-workflows.yml).
-entries: []
+entries:
+  - name: Quality - Lint
+    job: Quality - Lint
+    repo: tuna-os/tuna-mail
+    issue: https://github.com/tuna-os/tuna-mail/issues/115
+    expires: 2027-03-20
+  - name: Quality - Unit tests
+    job: Quality - Unit tests
+    repo: tuna-os/tuna-mail
+    issue: https://github.com/tuna-os/tuna-mail/issues/115
+    expires: 2027-03-20
