@@ -39,6 +39,11 @@ class ClassifyTest(unittest.TestCase):
         j = [job("Compile", ("Set up job", "failure"))]
         self.assertTrue(classify.should_rerun(j, FLAKY, TODAY, 1))
 
+    def test_checkout_failure_is_infra(self):
+        j = [job("Compile", ("Checkout the repo", "failure"))]
+        self.assertEqual(classify.classify_job(j[0], FLAKY, TODAY), "infra")
+        self.assertTrue(classify.should_rerun(j, FLAKY, TODAY, 1))
+
     def test_action_and_user_step_failures_are_not_infra(self):
         for step_name in (
             "Run actions/example@v1",
