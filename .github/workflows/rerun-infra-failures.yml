@@ -14,6 +14,9 @@ on:
       - Security - CodeQL
     types: [completed]
 
+# Deny all permissions by default; the rerun job grants only what it needs.
+permissions: {}
+
 jobs:
   rerun:
     permissions:
