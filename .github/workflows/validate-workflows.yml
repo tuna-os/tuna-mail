@@ -3,6 +3,9 @@ name: Validate - Workflows
 
 on:
   pull_request:
+    paths:
+      - '.github/**'
+      - 'scripts/ci/**'
   workflow_dispatch:
     inputs:
       dryRun:
@@ -13,6 +16,10 @@ on:
         type: boolean
         description: Debug mode
         default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

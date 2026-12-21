@@ -5,16 +5,37 @@ on:
   push:
     branches:
       - main
+    paths:
+      - '**'
+      - '!.idea/**'
+      - '!.gitattributes'
+      - '!.gitignore'
+      - '!.gitmodules'
+      - '!**.md'
+      - '!LICENSE'
+      - '!NOTICE'
+      - '!docs/**'
+      - '!.github/**'
+      - '.github/workflows/build-android.yml'
+      - '.github/actions/**'
+      - '.github/ci-gradle.properties'
+      - '.github/ci-resolve-dependencies.init.gradle.kts'
   pull_request:
-    paths-ignore:
-      - '.idea/**'
-      - '.gitattributes'
-      - '.github/**.json'
-      - '.gitignore'
-      - '.gitmodules'
-      - '**.md'
-      - 'LICENSE'
-      - 'NOTICE'
+    paths:
+      - '**'
+      - '!.idea/**'
+      - '!.gitattributes'
+      - '!.gitignore'
+      - '!.gitmodules'
+      - '!**.md'
+      - '!LICENSE'
+      - '!NOTICE'
+      - '!docs/**'
+      - '!.github/**'
+      - '.github/workflows/build-android.yml'
+      - '.github/actions/**'
+      - '.github/ci-gradle.properties'
+      - '.github/ci-resolve-dependencies.init.gradle.kts'
 
 permissions:
   contents: read
@@ -23,8 +44,8 @@ env:
   CI_CHECK_RELEASE_BUILDS: 'false'
 
 concurrency:
-  group: android-ci-${{ github.ref }}-${{ github.event.pull_request.number || 'no-pr' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-common:

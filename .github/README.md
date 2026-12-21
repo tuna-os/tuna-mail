@@ -98,7 +98,7 @@ are in [MAINTAINING.md](../docs/tunamail/MAINTAINING.md#building).
 This repository is a soft fork of
 [thunderbird/thunderbird-android](https://github.com/thunderbird/thunderbird-android). It adds the
 `:app-tunamail` app and the Tuta and Proton backends in files of its own, and merges upstream's
-`main` every day, never rebasing. Everything that is not Tuta, Proton, the Tuna Mail app or fork
+`main` every week, never rebasing. Everything that is not Tuta, Proton, the Tuna Mail app or fork
 plumbing goes to upstream first; [MAINTAINING.md](../docs/tunamail/MAINTAINING.md) has the rules,
 and [`tools/tunamail/touchpoints.txt`](../tools/tunamail/touchpoints.txt) lists the few upstream
 files the fork changes. The K-9 Mail and Thunderbird apps built from this repository are
@@ -109,7 +109,7 @@ AG. Neither Tuta nor Proton endorses third-party clients built this way; use tho
 that.
 
 GitHub shows this page in place of the repository's [`README.md`](../README.md), which stays
-upstream's own so the daily merge never conflicts on it.
+upstream's own so the weekly merge never conflicts on it.
 
 ## Licence
 

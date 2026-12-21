@@ -24,7 +24,7 @@ CI.
 A vulnerability that also exists in Thunderbird for Android or K-9 Mail, with no Tuta or Proton
 account and no Tuna Mail app involved, belongs upstream: use
 [upstream's report form](https://github.com/thunderbird/thunderbird-android/security/advisories/new).
-Tuna Mail receives the fix through the daily merge of upstream. When you cannot tell which side a
+Tuna Mail receives the fix through the weekly merge of upstream (maintainers can run the sync by hand for an upstream security release). When you cannot tell which side a
 flaw is on, report it here.
 
 The Tuta and Proton protocol code lives in
