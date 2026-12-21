@@ -2,7 +2,7 @@ name: l10n - Translation Update
 
 on:
   schedule:
-    - cron: '0 0 * * 3' # every Wednesday at 00:00 UTC
+    - cron: '47 21 * * 3' # every Wednesday at 21:47 UTC
   workflow_dispatch:
 
 permissions:
@@ -10,8 +10,8 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: translation-update
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   translations-update:

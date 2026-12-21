@@ -1,7 +1,7 @@
 name: Tuna Mail - Upstream sync
 
 # The Tuna Mail fork (tuna-os/tuna-mail) follows thunderbird/thunderbird-android:
-# once a day, upstream's main is merged into ours with a merge commit, checked, and pushed.
+# once a week, upstream's main is merged into ours with a merge commit, checked, and pushed.
 # Never a rebase or a force push, so the fork's history and every tag on it stay valid.
 #
 # A merge that conflicts, touches an upstream file the fork modifies without listing it
@@ -22,13 +22,13 @@ name: Tuna Mail - Upstream sync
 
 on:
   schedule:
-    - cron: '41 4 * * *'
+    - cron: '41 4 * * 1'
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: tunamail-upstream-sync
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -224,7 +224,7 @@ jobs:
             what="The sync job failed before it could merge."
           fi
           {
-            echo "The daily upstream sync stopped, and nothing was pushed to main."
+            echo "The weekly upstream sync stopped, and nothing was pushed to main."
             echo
             echo "$what"
             echo
@@ -249,7 +249,7 @@ jobs:
             exit 0
           fi
           gh label create upstream-sync --color d93f0b \
-            --description 'The daily merge of thunderbird/thunderbird-android needs a hand' 2>/dev/null || true
+            --description 'The weekly merge of thunderbird/thunderbird-android needs a hand' 2>/dev/null || true
           number=$(gh issue list --label upstream-sync --state open --json number --jq '.[0].number // empty')
           if [ -n "$number" ]; then
             gh issue edit "$number" --body-file "$RUNNER_TEMP/issue.md"

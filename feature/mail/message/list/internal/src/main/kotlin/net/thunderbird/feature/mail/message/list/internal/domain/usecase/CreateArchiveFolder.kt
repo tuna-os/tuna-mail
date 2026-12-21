@@ -17,6 +17,7 @@ import net.thunderbird.components.core.outcome.Outcome
 import net.thunderbird.core.android.account.LegacyAccountManager
 import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.feature.account.AccountId
+import net.thunderbird.feature.mail.folder.FolderId
 import net.thunderbird.feature.mail.folder.FolderType
 import net.thunderbird.feature.mail.folder.api.RemoteFolder
 import net.thunderbird.feature.mail.folder.api.SpecialFolderSelection
@@ -102,7 +103,7 @@ internal class CreateArchiveFolder(
     }
 
     private suspend fun handleRemoteFolderCreationSuccess(
-        localFolderId: Long,
+        localFolderId: FolderId,
         folderName: String,
         accountId: AccountId,
         emit: suspend (Outcome<CreateArchiveFolderOutcome.Success, CreateArchiveFolderOutcome.Error>) -> Unit,
@@ -127,7 +128,7 @@ internal class CreateArchiveFolder(
      * folder. When the remote folder already exists it is a different row than the placeholder, so prefer a folder
      * carrying the requested name other than the placeholder, then the placeholder, then any folder with the name.
      */
-    private suspend fun findFolderId(accountId: AccountId, localFolderId: Long, folderName: String): Long {
+    private suspend fun findFolderId(accountId: AccountId, localFolderId: FolderId, folderName: String): FolderId {
         val folders = when (val outcome = remoteFolderQueryRepository.getAllByAccountId(accountId)) {
             is Outcome.Success<List<RemoteFolder>> -> outcome.data
             is Outcome.Failure<*> -> return localFolderId
