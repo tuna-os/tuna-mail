@@ -10,7 +10,7 @@ import datetime
 import re
 import sys
 
-REQUIRED_FIELDS = ("job", "repo", "issue", "expires")
+REQUIRED_FIELDS = ("name", "repo", "issue", "expires")
 
 
 def _scalar(value):
@@ -28,7 +28,7 @@ def parse(text):
         line = raw.split(" #", 1)[0].rstrip() if " #" in raw else raw.rstrip()
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        if re.fullmatch(r"entries:\s*(\[\])?", line):
+        if re.fullmatch(r"jobs:\s*(\[\])?", line):
             continue
         m = re.fullmatch(r"\s*-\s+([A-Za-z_]+):\s*(.*)", line)
         if m:
@@ -46,7 +46,7 @@ def parse(text):
 def check(entries, today):
     errors = []
     for i, e in enumerate(entries, 1):
-        name = e.get("job", f"#{i}")
+        name = e.get("name", f"#{i}")
         for f in REQUIRED_FIELDS:
             if not e.get(f):
                 errors.append(f"{name}: missing field '{f}'")

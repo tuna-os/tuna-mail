@@ -1,31 +1,27 @@
-# Flake quarantine list for the rerun policy (tuna-os/ci#33, docs/rerun-policy.md there).
-#
-# Read by .github/workflows/ci-rerun.yml (`name`, `expires`) and by
-# .github/workflows/rerun-infra-failures.yml (`job`, `repo`, `expires`).
+# Flake quarantine list, read by .github/workflows/ci-rerun.yml.
 #
 # A failed job listed here (and not past its expiry date) may be rerun once
-# automatically. Listing a job NEVER skips it or removes it from the required
-# checks: it only allows one classified rerun. Dropping a required gate needs a
-# maintainer decision.
+# automatically. Listing a job NEVER removes it from the required checks: it
+# only allows one classified rerun. Expired entries stop matching, so every
+# entry needs a tracking issue and an expiry date. Dropping a required gate
+# needs a maintainer decision (see tuna-os/ci docs/rerun-policy.md).
 #
-# Entry fields (flat `key: value` lines, one `- name:` per entry):
-#   name               - exact job name as shown in the Actions run
-#   job                - same value as name
-#   repo               - owner/name the flake was observed in
-#   issue              - tracking issue URL or owner/name#number
-#   expires            - YYYY-MM-DD; expired entries stop matching and must be removed or re-justified
-#   required           - optional, true when the job is a required gate
-#   maintainer_decision - link to the recorded maintainer decision; mandatory when required: true
+# Keep the format flat: `- name:` followed by one `key: value` line per field.
+#   name                 exact job name as shown in the Actions run
+#   repo                 owner/name of the repository the job runs in
+#   issue                tracking issue
+#   expires              YYYY-MM-DD; remove or re-justify the entry after this date
+#   required             optional; `true` only for an entry meant to take a
+#                        required gate out of the required checks
+#   maintainer_decision  link to the recorded decision; mandatory with `required: true`
 #
-# Validated by scripts/ci/rerun/check_flaky_jobs.py (run in validate-workflows.yml).
-entries:
+# Validated by scripts/ci/rerun/check_flaky_jobs.py.
+jobs:
   - name: Quality - Lint
-    job: Quality - Lint
     repo: tuna-os/tuna-mail
     issue: https://github.com/tuna-os/tuna-mail/issues/115
     expires: 2027-03-20
   - name: Quality - Unit tests
-    job: Quality - Unit tests
     repo: tuna-os/tuna-mail
     issue: https://github.com/tuna-os/tuna-mail/issues/115
     expires: 2027-03-20

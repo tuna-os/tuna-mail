@@ -101,7 +101,7 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 .github/workflows/security-fluidscan.yml
 .github/workflows/security-scorecard.yml
 
-# Run the flaky-jobs quarantine checker in CI per tuna-os/ci#33 rerun policy (#109).
+# Check the flake quarantine list (.github/flaky-jobs.yml) with scripts/ci/rerun/check_flaky_jobs.py per tuna-os/ci#33 (#109).
 # (.github/workflows/validate-workflows.yml is listed above.)
 
 # Cancel superseded main runs of the build and quality workflows per tuna-os/ci#28 (#108); nothing there publishes.
