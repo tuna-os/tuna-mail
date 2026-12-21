@@ -11,7 +11,7 @@ import sys
 
 # Steps that run before or around user code; a failure there is infra.
 INFRA_STEP = re.compile(
-    r"^(Set up job|Initialize containers|Complete job|Post .*|Run actions/.*)$"
+    r"^(Set up job|Initialize containers|Complete job)$"
 )
 
 

@@ -39,6 +39,19 @@ class ClassifyTest(unittest.TestCase):
         j = [job("Compile", ("Set up job", "failure"))]
         self.assertTrue(classify.should_rerun(j, FLAKY, TODAY, 1))
 
+    def test_action_and_user_step_failures_are_not_infra(self):
+        for step_name in (
+            "Run actions/example@v1",
+            "Run user-defined action",
+            "Post actions/example@v1",
+        ):
+            with self.subTest(step_name=step_name):
+                j = [job("Compile", (step_name, "failure"))]
+                self.assertEqual(
+                    classify.classify_job(j[0], FLAKY, TODAY), "deterministic"
+                )
+                self.assertFalse(classify.should_rerun(j, FLAKY, TODAY, 1))
+
     def test_mixed_with_deterministic_not_rerun(self):
         j = [job("Quality - Lint", ("Run lint", "failure")),
              job("Compile", ("Run build", "failure"))]
