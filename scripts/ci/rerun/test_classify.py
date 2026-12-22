@@ -100,6 +100,39 @@ class ClassifyTest(unittest.TestCase):
     def test_no_failures(self):
         self.assertFalse(classify.should_rerun([], FLAKY, TODAY, 1))
 
+    def test_flake_failed_before_on_same_sha_not_rerun(self):
+        j = [job("Quality - Lint", ("Run lint", "failure"))]
+        self.assertFalse(classify.should_rerun(
+            j, FLAKY, TODAY, 1, failed_before={"Quality - Lint"}))
+
+    def test_infra_failed_before_on_same_sha_not_rerun(self):
+        j = [job("Compile", ("Set up job", "failure"))]
+        self.assertFalse(classify.should_rerun(
+            j, FLAKY, TODAY, 1, failed_before={"Compile"}))
+
+    def test_one_of_several_failed_before_not_rerun(self):
+        j = [job("Quality - Lint", ("Run lint", "failure")),
+             job("Compile", ("Set up job", "failure"))]
+        self.assertFalse(classify.should_rerun(
+            j, FLAKY, TODAY, 1, failed_before={"Compile"}))
+
+    def test_other_job_failed_before_still_rerun(self):
+        # "Compile" failed before but succeeds in this run, so it does not block.
+        j = [job("Quality - Lint", ("Run lint", "failure")),
+             job("Compile", ("Run build", "success"), conclusion="success")]
+        self.assertTrue(classify.should_rerun(
+            j, FLAKY, TODAY, 1, failed_before={"Compile"}))
+
+    def test_failed_names(self):
+        # filter=all lists every attempt: "Flaky" failed first, then passed.
+        jobs = [job("Flaky"), job("Flaky", conclusion="success"),
+                job("Slow", conclusion="timed_out"),
+                job("Superseded", conclusion="cancelled"),
+                job("Passed", conclusion="success"),
+                job("Skipped", conclusion="skipped"),
+                job("Running", conclusion=None)]
+        self.assertEqual(classify.failed_names(jobs), {"Flaky", "Slow"})
+
 
 if __name__ == "__main__":
     unittest.main()
