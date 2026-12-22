@@ -190,7 +190,15 @@ class TutaConfidentialTest {
         assertThat(
             isConfidential(
                 TutaMime.fullMessage(
-                    Message(header, "<p>x</p>", "", emptyList(), emptyList(), emptyList(), emptyList()),
+                    Message(
+                        header = header,
+                        html = "<p>x</p>",
+                        headers = "",
+                        to = emptyList(),
+                        cc = emptyList(),
+                        replyTo = emptyList(),
+                        attachments = emptyList(),
+                    ),
                 ),
             ),
         ).isTrue()
