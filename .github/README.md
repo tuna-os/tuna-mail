@@ -7,11 +7,33 @@ POP3. It is built from this soft fork of
 beside upstream's K-9 Mail and Thunderbird, from the same shared code, and installs beside both.
 Android 7.0 (API 24) or later.
 
+It is not Thunderbird, and it is not affiliated with or endorsed by Mozilla, MZLA Technologies, Tuta
+or Proton.
+
+## Status
+
+The first release is
+[`tunamail-v0.1.0`](https://github.com/tuna-os/tuna-mail/releases/tag/tunamail-v0.1.0) (18 December
+2026).
+
+| Feature | State |
+|---|---|
+| IMAP and POP3 accounts | Upstream's code, as in Thunderbird for Android |
+| Tuta accounts | **Experimental** |
+| Proton Mail accounts | **Experimental** |
+| Gmail and Microsoft 365 / Outlook.com sign-in | Not available: no OAuth registrations yet ([#16](https://github.com/tuna-os/tuna-mail/issues/16)) |
+| Renaming and deleting Tuta and Proton folders | No screen for it yet ([#55](https://github.com/tuna-os/tuna-mail/issues/55)) |
+
+Experimental means that the Tuta and Proton code is written and passes tests against simulated
+servers, but nobody has recorded a check on a real phone with a real account yet
+([#9](https://github.com/tuna-os/tuna-mail/issues/9)). Do not make Tuna Mail your only way to
+reach a Tuta or Proton account.
+
 ## Install
 
 Tuna Mail is distributed as signed APKs on this repository's
-[GitHub releases](https://github.com/tuna-os/tuna-mail/releases), coming with the first release,
-`tunamail-v0.1.0`. There is no Play Store or F-Droid listing yet.
+[GitHub releases](https://github.com/tuna-os/tuna-mail/releases). There is no Play Store or F-Droid
+listing. Thunderbird's store listings are a different app.
 
 **Download the APK** from the latest release:
 
@@ -61,13 +83,14 @@ and the Tuta and Proton SDK versions each build used.
 
 ## Accounts
 
-- **Tuta:** native, through the Tuta SDK. Sign in with the address and password, and an
-  authenticator code if the account has one; Tuna Mail keeps the session, never the password.
+- **Tuta** (experimental): native, through the Tuta SDK. Sign in with the address and
+  password, and an authenticator code if the account has one; Tuna Mail keeps the session, never the password.
   Confidential (password-protected) mail to people outside Tuta, from the composer's menu.
   Addresses on a custom domain are recognized by their MX record.
-- **Proton Mail:** native, without Bridge, through Proton's own libraries. Sign in with the
-  password, then the authenticator code, mailbox password or CAPTCHA Proton asks for. New mail is
-  checked every 30 seconds while the screen is on, since Proton has no push for other clients.
+- **Proton Mail** (experimental): native, without Bridge, through Proton's own libraries. Sign in
+  with the password, then the authenticator code, mailbox password or CAPTCHA Proton asks for. Proton has no
+  push for other clients, so the app checks for new mail: every 30 seconds while the screen is on,
+  every 2 minutes on a metered network and every 5 minutes while the screen is off.
 - **IMAP and POP3:** any provider, as in Thunderbird for Android.
 - **Gmail and Microsoft 365 / Outlook.com:** upstream's OAuth sign-in needs Tuna Mail's own
   registrations ([oauth.md](../docs/tunamail/oauth.md)), which release builds do not have yet; until
@@ -104,8 +127,7 @@ and [`tools/tunamail/touchpoints.txt`](../tools/tunamail/touchpoints.txt) lists 
 files the fork changes. The K-9 Mail and Thunderbird apps built from this repository are
 upstream's.
 
-Tuna Mail is not affiliated with or endorsed by Mozilla, MZLA Technologies, Tuta GmbH or Proton
-AG. Neither Tuta nor Proton endorses third-party clients built this way; use those accounts knowing
+Neither Tuta nor Proton endorses third-party clients built this way; use those accounts knowing
 that.
 
 GitHub shows this page in place of the repository's [`README.md`](../README.md), which stays
