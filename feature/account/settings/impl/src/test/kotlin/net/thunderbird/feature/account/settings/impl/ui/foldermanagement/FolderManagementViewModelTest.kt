@@ -73,6 +73,18 @@ class FolderManagementViewModelTest {
         assertThat(renamer.lastName).isEqualTo("Renamed")
     }
 
+    @Test
+    fun `state should carry the renamer's path delimiter`() = runMviTest {
+        val testSubject = createTestSubject(
+            repository = FakeRemoteFolderQueryRepository(listOf(remoteFolder(name = "Work.Projects"))),
+            renamer = FakeRemoteFolderRenamer(folderPathDelimiter = "."),
+        )
+
+        advanceUntilIdle()
+
+        assertThat(testSubject.state.value.folderPathDelimiter).isEqualTo(".")
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `rename should show working and ignore a second rename while pending`() = runMviTest {
@@ -648,6 +660,7 @@ private class FakeRemoteFolderQueryRepository(
 
 private class FakeRemoteFolderRenamer(
     override val isRenameSupported: Boolean = true,
+    override val folderPathDelimiter: String = "/",
     private val result: Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         Outcome.success(RemoteFolderChangeOutcome.Success.Done),
     private val changeableServerIds: Set<String>? = null,

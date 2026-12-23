@@ -248,6 +248,10 @@ class K9MessageStore(
         updateFolderOperations.changeFolder(folderServerId, name, type)
     }
 
+    override fun changeFolderServerId(folderServerId: String, newFolderServerId: String, name: String) {
+        updateFolderOperations.changeFolderServerId(folderServerId, newFolderServerId, name)
+    }
+
     override fun updateFolderSettings(folderDetails: FolderDetails) {
         updateFolderOperations.updateFolderSettings(folderDetails)
     }

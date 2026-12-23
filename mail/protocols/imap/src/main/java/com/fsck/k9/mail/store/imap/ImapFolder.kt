@@ -101,6 +101,17 @@ interface ImapFolder {
      */
     @Throws(MessagingException::class)
     fun create(folderType: FolderType = FolderType.REGULAR): Boolean
+
+    /**
+     * Renames this folder on the IMAP server to the name of [newFolder], and moves the subscription along.
+     *
+     * The subscription is changed after the rename, on a best effort basis: failing to do so doesn't fail the rename.
+     *
+     * @return `false` when the server refuses to rename the folder.
+     * @throws MessagingException when the server can't be asked, e.g. because of a connection error.
+     */
+    @Throws(MessagingException::class)
+    fun rename(newFolder: ImapFolder): Boolean
 }
 
 interface FetchListener {

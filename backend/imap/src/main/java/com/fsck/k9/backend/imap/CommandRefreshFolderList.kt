@@ -17,10 +17,10 @@ internal class CommandRefreshFolderList(
     private val logger: Logger,
 ) {
 
+    private val renameableFolders = RenameableFolders(backendStorage)
+
     private val LegacyFolderListItem.normalizedServerId: String
-        get() = imapStore.combinedPrefix?.let {
-            serverId.removePrefix(prefix = it)
-        } ?: serverId
+        get() = imapStore.normalizeServerId(serverId)
 
     fun refreshFolderList(): FolderPathDelimiter? {
         logger.verbose(TAG) { "refreshFolderList() called" }
@@ -53,6 +53,7 @@ internal class CommandRefreshFolderList(
             logger.verbose(TAG) { "refreshFolderList: folders to remove = $removedFolderServerIds" }
             deleteFolders(removedFolderServerIds)
         }
+        renameableFolders.update(imapStore.normalizeFolders(folders))
         return folderPathDelimiter
     }
 }

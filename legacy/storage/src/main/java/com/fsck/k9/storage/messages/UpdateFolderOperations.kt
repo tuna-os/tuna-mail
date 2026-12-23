@@ -16,13 +16,26 @@ internal class UpdateFolderOperations(
     fun changeFolder(folderServerId: String, name: String, type: FolderType) {
         lockableDatabase.execute(false) { db ->
             val values = ContentValues().apply {
-                put("name", name.replace("\\[(Gmail|Google Mail)]/".toRegex(), ""))
+                put("name", name.removeGmailPrefix())
                 put("type", type.toDatabaseFolderType())
             }
 
             db.update("folders", values, "server_id = ?", arrayOf(folderServerId))
         }
     }
+
+    fun changeFolderServerId(folderServerId: String, newFolderServerId: String, name: String) {
+        lockableDatabase.execute(false) { db ->
+            val values = ContentValues().apply {
+                put("server_id", newFolderServerId)
+                put("name", name.removeGmailPrefix())
+            }
+
+            db.update("folders", values, "server_id = ?", arrayOf(folderServerId))
+        }
+    }
+
+    private fun String.removeGmailPrefix() = replace("\\[(Gmail|Google Mail)]/".toRegex(), "")
 
     fun updateFolderSettings(folderDetails: FolderDetails) {
         lockableDatabase.execute(false) { db ->

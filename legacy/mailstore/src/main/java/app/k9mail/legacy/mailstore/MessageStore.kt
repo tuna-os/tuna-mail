@@ -267,6 +267,14 @@ interface MessageStore {
     fun changeFolder(folderServerId: String, name: String, type: FolderType)
 
     /**
+     * Change a folder's server ID and name, keeping the folder's ID, messages, and settings.
+     *
+     * @throws MessagingException in case it fails changing the folder in the local database.
+     */
+    @Throws(MessagingException::class)
+    fun changeFolderServerId(folderServerId: String, newFolderServerId: String, name: String)
+
+    /**
      * Update settings of a single folder.
      */
     fun updateFolderSettings(folderDetails: FolderDetails)

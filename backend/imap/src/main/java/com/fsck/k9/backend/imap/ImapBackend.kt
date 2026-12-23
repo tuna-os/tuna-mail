@@ -17,10 +17,14 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
+import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.components.core.logging.Logger
+import net.thunderbird.components.core.outcome.Outcome
 import net.thunderbird.core.common.mail.Flag
 import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
 
+@Suppress("TooManyFunctions")
 class ImapBackend(
     private val accountId: String,
     backendStorage: BackendStorage,
@@ -31,9 +35,13 @@ class ImapBackend(
     private val smtpTransport: SmtpTransport,
     private val logger: Logger,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) : Backend {
+) : Backend, RemoteFolderRenamer {
+    /** Held while reading the folder list and storing it, so a list read before a rename isn't stored after it. */
+    private val folderListLock = Any()
+
     private val imapSync = ImapSync(accountId, backendStorage, imapStore, logger)
     private val commandRefreshFolderList = CommandRefreshFolderList(backendStorage, imapStore, logger)
+    private val commandRenameFolder = CommandRenameFolder(backendStorage, imapStore, logger)
     private val commandSetFlag = CommandSetFlag(imapStore)
     private val commandMarkAllAsRead = CommandMarkAllAsRead(imapStore)
     private val commandExpunge = CommandExpunge(imapStore, logger)
@@ -56,8 +64,26 @@ class ImapBackend(
     override val supportsFolderSubscriptions = true
     override val isPushCapable = true
 
+    override val folderPathDelimiter: FolderPathDelimiter
+        get() = commandRenameFolder.folderPathDelimiter
+
     override fun refreshFolderList(): FolderPathDelimiter? {
-        return commandRefreshFolderList.refreshFolderList()
+        return synchronized(folderListLock) {
+            commandRefreshFolderList.refreshFolderList()
+        }
+    }
+
+    override fun canRename(folderServerId: String): Boolean {
+        return commandRenameFolder.canRename(folderServerId)
+    }
+
+    override suspend fun rename(
+        folderServerId: String,
+        newName: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = withContext(ioDispatcher) {
+        synchronized(folderListLock) {
+            commandRenameFolder.rename(folderServerId, newName)
+        }
     }
 
     override fun sync(folderServerId: String, syncConfig: SyncConfig, listener: SyncListener) =

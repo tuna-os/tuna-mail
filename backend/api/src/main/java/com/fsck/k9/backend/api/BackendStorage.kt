@@ -25,6 +25,13 @@ interface BackendFolderUpdater : Closeable {
 
     @Throws(MessagingException::class)
     fun changeFolder(folderServerId: String, name: String, type: FolderType)
+
+    /**
+     * Changes a folder's server id and name, keeping the local folder with its messages and settings. For servers whose
+     * folder ids change when a folder is renamed.
+     */
+    @Throws(MessagingException::class)
+    fun changeFolderServerId(folderServerId: String, newFolderServerId: String, name: String)
 }
 
 fun BackendFolderUpdater.createFolder(folder: FolderInfo): FolderId? = createFolders(listOf(folder)).firstOrNull()

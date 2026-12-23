@@ -35,7 +35,7 @@ import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderM
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Event
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Message
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.State
-import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
+import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
 import net.thunderbird.feature.mail.folder.api.RemoteFolder
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -80,7 +80,7 @@ private fun FolderManagementContent(
         state = state,
         onRename = { folder ->
             folderToRename = folder
-            renameValue = folder.name.substringAfterLast(FOLDER_DEFAULT_PATH_DELIMITER)
+            renameValue = folder.ownName(state.folderPathDelimiter)
         },
         onDelete = { folderToDelete = it },
     )
@@ -123,6 +123,10 @@ private fun FolderManagementContent(
         )
     }
 }
+
+/** The last part of the folder's path. Without a delimiter the whole name is one part. */
+private fun RemoteFolder.ownName(delimiter: FolderPathDelimiter): String =
+    if (delimiter.isEmpty()) name else name.substringAfterLast(delimiter)
 
 @Composable
 private fun messageText(

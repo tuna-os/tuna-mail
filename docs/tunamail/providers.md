@@ -200,5 +200,11 @@ folders the backend says can be changed, as of the last mirrored tree. Its Refre
 changeable folder, read the folder list from the server through `RemoteFolderListRefresher`, as a command in
 `MessagingController`'s queue, so never while a sync refreshes the list too. `RemoteFolderTree` runs refreshes and
 changes one at a time, so a list read before a change is not stored after it. A change that has started finishes
-even if the screen is closed. Account types whose backend implements neither interface (IMAP,
-POP3) list their folders but offer no changes.
+even if the screen is closed.
+
+`ImapBackend` implements `RemoteFolderRenamer` only: IMAP accounts can rename ordinary folders without subfolders,
+and deleting folders is not there yet. The inbox, special folders and Gmail's own folders are refused. An IMAP
+folder's server id is its path, so a rename changes the id; `CommandRenameFolder` sends `RENAME`, moves the
+subscription to the new name, and changes the id of the stored folder in place, so it keeps its mail and settings.
+A folder list refresh and a rename never overlap. Which folders can be renamed, and the server's path delimiter, are
+stored with each refresh. POP3 has no server folders, so its accounts list their folders but offer no changes.
