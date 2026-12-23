@@ -19,6 +19,7 @@ on:
       - '.github/workflows/quality-checks.yml'
       - '.github/actions/**'
       - '.github/ci-gradle.properties'
+      - '.github/ci-spotless-mirror.init.gradle.kts'
   pull_request:
     paths:
       - '**'
@@ -34,6 +35,7 @@ on:
       - '.github/workflows/quality-checks.yml'
       - '.github/actions/**'
       - '.github/ci-gradle.properties'
+      - '.github/ci-spotless-mirror.init.gradle.kts'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -58,7 +60,7 @@ jobs:
         uses: ./.github/actions/setup-gradle
 
       - name: Quality - Spotless
-        run: ./gradlew spotlessCheck
+        run: ./gradlew --init-script .github/ci-spotless-mirror.init.gradle.kts spotlessCheck
 
       - name: Quality - Konsist
         if: ${{ !cancelled() }}
