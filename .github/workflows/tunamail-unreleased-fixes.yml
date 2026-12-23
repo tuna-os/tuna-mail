@@ -1,0 +1,88 @@
+name: Tuna Mail - Unreleased fixes
+
+# Fails when a security fix has been on main for more than 7 days and the latest published
+# Tuna Mail release does not carry it.
+#
+# tunamail-auto-release.yml tags the next patch version once a day when the app changed, but the
+# release it starts waits for a maintainer's approval, and no further version is tagged while one
+# waits. Until a release is approved, a merged security fix reaches nobody who installs a
+# published APK. So this check measures against the latest published GitHub release and not the
+# latest tag: a version that is tagged and not published counts as unreleased.
+#
+# The weekly upstream sync counts too: upstream titles its security fixes fix(security). Such a
+# commit keeps its upstream date, so it can be over the limit on the day it is merged.
+#
+# When this is red, approve the waiting "Tuna Mail - Release" run under Actions, or redo it if it
+# failed (docs/tunamail/MAINTAINING.md, "Releasing"). The check reads commit titles, tags and the
+# list of releases, runs nothing from the tree, and releases nothing. A security fix whose title
+# does not say so is not seen.
+#
+# The script and its tests live in tuna-os/gtk-office-suite (tools/release), where the check
+# was accepted for every publishing repository (tuna-os/gtk-office-suite#2808). It is fetched at
+# a pinned commit; move the pin by hand when the script changes there.
+
+on:
+  schedule:
+    - cron: '53 7 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tunamail-unreleased-fixes
+  cancel-in-progress: true
+
+jobs:
+  unreleased-fixes:
+    name: Security fixes waiting for a Tuna Mail release
+    # Only on the fork; upstream has no Tuna Mail and no Tuna Mail releases.
+    if: github.repository == 'tuna-os/tuna-mail'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # reads the history, the tags and the published releases
+
+    steps:
+      - name: Checkout the repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          # The check reads the history and the tags; it refuses a shallow clone.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the release check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tuna-os/gtk-office-suite
+          ref: b0bff11b87e0166f70fcdc1d56ae620f90258675
+          path: .release-check
+          sparse-checkout: tools/release
+          persist-credentials: false
+
+      - name: Fail when a merged security fix has waited over 7 days for a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        # A fix counts when its title starts with fix(security), or starts with fix, deps or
+        # build and names an advisory (GHSA-, CVE-).
+        #
+        # The APK is built from the whole tree, so every path counts except the ones a Tuna Mail
+        # release never ships: workflows, documentation and the two upstream apps.
+        run: |
+          published=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[]
+            | select((.draft or .prerelease) | not) | .tag_name
+            | select(test("^tunamail-v[0-9]+\\.[0-9]+\\.[0-9]+$"))')
+          latest=$(sort -V <<< "$published" | tail -n 1)
+          if [ -z "$latest" ]; then
+            echo "::error::No published Tuna Mail release found, so there is nothing to measure against."
+            exit 1
+          fi
+          echo "Latest published release: $latest"
+          # The exact tag, not tunamail-v*: a newer tag may still be waiting for approval.
+          python3 .release-check/tools/release/check_unreleased_security_fixes.py \
+            --tag-pattern "$latest" \
+            --subject '^(fix\(security\)|(fix|deps|build)(\([a-z0-9-]+\))?: .*(GHSA|CVE)-[0-9a-z])' \
+            --path . \
+            --path ':(exclude).github' --path ':(exclude)docs' --path ':(exclude)*.md' \
+            --path ':(exclude)app-k9mail' --path ':(exclude)app-thunderbird'
