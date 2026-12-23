@@ -2,6 +2,7 @@ package net.thunderbird.feature.account.settings
 
 import kotlinx.collections.immutable.ImmutableList
 import net.thunderbird.backend.api.folder.RemoteFolderDeleter
+import net.thunderbird.backend.api.folder.RemoteFolderListRefresher
 import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.common.resources.StringsResourceManager
@@ -139,6 +140,7 @@ val featureAccountSettingsDiModule = module {
             remoteFolderQueryRepository = get<RemoteFolderQueryRepository>(),
             remoteFolderRenamerFactory = get<RemoteFolderRenamer.Factory>(),
             remoteFolderDeleterFactory = get<RemoteFolderDeleter.Factory>(),
+            remoteFolderListRefresher = get<RemoteFolderListRefresher>(),
         )
     }
 

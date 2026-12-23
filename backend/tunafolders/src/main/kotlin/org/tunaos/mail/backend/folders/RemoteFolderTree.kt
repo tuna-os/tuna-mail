@@ -35,7 +35,11 @@ class RemoteFolderTree<F>(
             ?.split(LIST_SEPARATOR)
             ?.filterTo(mutableSetOf()) { it.isNotEmpty() }
 
-    /** Makes the store's folders those in [folders], the provider's whole tree. */
+    /**
+     * Makes the store's folders those in [folders], the provider's whole tree. One call at a time: a sync and the
+     * folder management screen may both refresh the tree, and would otherwise both create a folder new to the store.
+     */
+    @Synchronized
     fun mirror(folders: List<F>) {
         val nodes = folders.map(provider::toNode)
         val nodesById = nodes.associateBy { it.id }

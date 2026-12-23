@@ -217,6 +217,7 @@
     <string name="account_settings_folder_management_rejected">Rejected: %1$s</string>
     <string name="account_settings_folder_management_failed">Failed: %1$s</string>
     <string name="account_settings_folder_management_load_failed">Couldn\'t load folders</string>
+    <string name="account_settings_folder_management_refresh_failed">Couldn\'t refresh folders: %1$s</string>
     <string name="account_settings_folder_management_unavailable">Folder management isn\'t available for this account</string>
     <string name="account_settings_folder_visibility_and_sort">Folder visibility and sort</string>
     <string name="account_settings_folder_visibility_and_sort_description">Change default folders and folder visibility</string>

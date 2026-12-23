@@ -6,6 +6,7 @@ import com.fsck.k9.mailstore.DefaultSpecialFolderUpdaterFactory
 import net.thunderbird.app.common.feature.mail.message.mailMessageDiModule
 import net.thunderbird.backend.api.folder.RemoteFolderCreator
 import net.thunderbird.backend.api.folder.RemoteFolderDeleter
+import net.thunderbird.backend.api.folder.RemoteFolderListRefresher
 import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.backend.imap.DefaultImapRemoteFolderCreatorFactory
 import net.thunderbird.backend.imap.ImapRemoteFolderCreatorFactory
@@ -54,6 +55,14 @@ internal val appCommonFeatureMailDiModule = module {
         RemoteFolderDeleterResolver(
             accountManager = get(),
             backendFolderDeleter = { get<BackendManager>().getBackend(it) as? RemoteFolderDeleter },
+        )
+    }
+
+    single<RemoteFolderListRefresher> {
+        BackendRemoteFolderListRefresher(
+            accountManager = get(),
+            logger = get(),
+            refreshBackend = { get<BackendManager>().getBackend(it).refreshFolderList() },
         )
     }
 }

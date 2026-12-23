@@ -130,14 +130,27 @@ private fun messageText(
     isLoading: Boolean,
 ): String? = when (message) {
     Message.Working -> stringResource(R.string.account_settings_folder_management_working)
+
     Message.Done -> stringResource(R.string.account_settings_folder_management_done)
+
     Message.NotFound -> stringResource(R.string.account_settings_folder_management_not_found)
+
     is Message.Rejected -> stringResource(R.string.account_settings_folder_management_rejected, message.reason)
+
     is Message.Failed -> stringResource(R.string.account_settings_folder_management_failed, message.reason)
+
     Message.LoadFailed -> stringResource(R.string.account_settings_folder_management_load_failed)
+
+    is Message.RefreshFailed ->
+        stringResource(R.string.account_settings_folder_management_refresh_failed, message.reason)
+
     Message.OperationUnavailable -> stringResource(R.string.account_settings_folder_management_unavailable)
+
     null -> if (isLoading) stringResource(R.string.account_settings_folder_management_loading) else null
 }
+
+/** Whether the shown folders may be incomplete, so that none shown doesn't mean the account has none. */
+private fun Message?.isLoadError(): Boolean = this == Message.LoadFailed || this is Message.RefreshFailed
 
 private fun folderSettings(
     state: State,
@@ -152,7 +165,7 @@ private fun folderSettings(
             ),
         )
     }
-    if (state.folders.isEmpty() && !state.isLoading && state.message != Message.LoadFailed) {
+    if (state.folders.isEmpty() && !state.isLoading && !state.message.isLoadError()) {
         add(textItem(id = "folder_management_empty", textResId = R.string.account_settings_folder_management_empty))
     }
     state.folders.forEach { folder ->

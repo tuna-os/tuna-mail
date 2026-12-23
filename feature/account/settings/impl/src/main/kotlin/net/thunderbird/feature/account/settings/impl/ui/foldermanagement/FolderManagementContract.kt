@@ -38,6 +38,7 @@ internal interface FolderManagementContract {
         data class Rejected(val reason: String) : Message
         data class Failed(val reason: String) : Message
         data object LoadFailed : Message
+        data class RefreshFailed(val reason: String) : Message
         data object OperationUnavailable : Message
     }
 }

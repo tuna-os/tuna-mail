@@ -1,20 +1,31 @@
 package net.thunderbird.feature.account.settings.impl.ui.foldermanagement
 
+import androidx.lifecycle.viewModelScope
 import app.k9mail.core.ui.compose.testing.mvi.MviContext
 import app.k9mail.core.ui.compose.testing.mvi.MviTurbines
 import app.k9mail.core.ui.compose.testing.mvi.advanceUntilIdle
 import app.k9mail.core.ui.compose.testing.mvi.runMviTest
 import app.k9mail.core.ui.compose.testing.mvi.turbinesWithInitialStateCheck
 import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.test.runCurrent
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderDeleter
+import net.thunderbird.backend.api.folder.RemoteFolderListRefreshError
+import net.thunderbird.backend.api.folder.RemoteFolderListRefresher
 import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.components.core.outcome.Outcome
 import net.thunderbird.components.ui.testing.coroutines.MainDispatcherHelper
@@ -290,6 +301,169 @@ class FolderManagementViewModelTest {
         assertThat(testSubject.state.value.isUnsupported).isEqualTo(false)
     }
 
+    @Test
+    fun `refresh should update the folders from the server and show them`() = runMviTest {
+        val folder = remoteFolder("Work")
+        val folderNewOnServer = remoteFolder("New")
+        val repository = FakeRemoteFolderQueryRepository(listOf(folder))
+        val refresher = FakeRemoteFolderListRefresher(onRefresh = { repository.folders = listOf(folderNewOnServer) })
+        val testSubject = createTestSubject(repository = repository, refresher = refresher)
+
+        val turbines = initializedTurbines(testSubject)
+        assertThat(refresher.accountIds).isEmpty()
+        testSubject.event(Event.Refresh)
+        val loadingState = turbines.awaitStateItem()
+        advanceUntilIdle()
+
+        assertThat(loadingState.isLoading).isEqualTo(true)
+        assertThat(turbines.awaitStateItem()).isEqualTo(doneState(folderNewOnServer).copy(message = null))
+        assertThat(refresher.accountIds).containsExactly(ACCOUNT_ID)
+    }
+
+    @Test
+    fun `failed refresh should be reported and keep the stored folders`() = runMviTest {
+        val folder = remoteFolder("Work")
+        val refresher = FakeRemoteFolderListRefresher(
+            result = Outcome.failure(RemoteFolderListRefreshError("offline")),
+        )
+        val testSubject = createTestSubject(
+            repository = FakeRemoteFolderQueryRepository(listOf(folder)),
+            refresher = refresher,
+        )
+
+        val turbines = initializedTurbines(testSubject)
+        testSubject.event(Event.Refresh)
+        turbines.awaitStateItem()
+        advanceUntilIdle()
+
+        assertThat(turbines.awaitStateItem())
+            .isEqualTo(doneState(folder).copy(message = Message.RefreshFailed("offline")))
+    }
+
+    @Test
+    fun `first load should ask the server when no stored folder is changeable`() = runMviTest {
+        val folder = remoteFolder("Work")
+        val changeableServerIds = mutableSetOf<String>()
+        val refresher = FakeRemoteFolderListRefresher(onRefresh = { changeableServerIds += folder.serverId })
+
+        val testSubject = createTestSubject(
+            repository = FakeRemoteFolderQueryRepository(listOf(folder)),
+            renamer = FakeRemoteFolderRenamer(changeableServerIds = changeableServerIds),
+            deleter = FakeRemoteFolderDeleter(changeableServerIds = changeableServerIds),
+            refresher = refresher,
+        )
+        advanceUntilIdle()
+
+        assertThat(refresher.accountIds).containsExactly(ACCOUNT_ID)
+        assertThat(testSubject.state.value).isEqualTo(doneState(folder).copy(message = null))
+    }
+
+    @Test
+    fun `first load should not ask the server for an unsupported account`() = runMviTest {
+        val refresher = FakeRemoteFolderListRefresher()
+
+        createTestSubject(
+            repository = FakeRemoteFolderQueryRepository(listOf(remoteFolder())),
+            renamer = FakeRemoteFolderRenamer(isRenameSupported = false),
+            deleter = FakeRemoteFolderDeleter(isDeleteSupported = false),
+            refresher = refresher,
+        )
+        advanceUntilIdle()
+
+        assertThat(refresher.accountIds).isEmpty()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `started rename should complete after the view model is cleared`() = runMviTest {
+        val folder = remoteFolder()
+        val completeRequest = CompletableDeferred<Unit>()
+        var isMirrored = false
+        val renamer = FakeRemoteFolderRenamer(
+            onRename = {
+                completeRequest.await()
+                currentCoroutineContext().ensureActive()
+                isMirrored = true
+            },
+        )
+        val testSubject = createTestSubject(
+            repository = FakeRemoteFolderQueryRepository(listOf(folder)),
+            renamer = renamer,
+        )
+        advanceUntilIdle()
+
+        testSubject.event(Event.RenameFolder(folder, "Renamed"))
+        testScope.runCurrent()
+        testSubject.viewModelScope.cancel()
+        testScope.runCurrent()
+        completeRequest.complete(Unit)
+        advanceUntilIdle()
+
+        assertThat(renamer.callCount).isEqualTo(1)
+        assertThat(isMirrored).isEqualTo(true)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `started delete should complete after the view model is cleared`() = runMviTest {
+        val folder = remoteFolder()
+        val completeRequest = CompletableDeferred<Unit>()
+        var isMirrored = false
+        val deleter = FakeRemoteFolderDeleter(
+            onDelete = {
+                completeRequest.await()
+                currentCoroutineContext().ensureActive()
+                isMirrored = true
+            },
+        )
+        val testSubject = createTestSubject(
+            repository = FakeRemoteFolderQueryRepository(listOf(folder)),
+            deleter = deleter,
+        )
+        advanceUntilIdle()
+
+        testSubject.event(Event.DeleteFolder(folder))
+        testScope.runCurrent()
+        testSubject.viewModelScope.cancel()
+        testScope.runCurrent()
+        completeRequest.complete(Unit)
+        advanceUntilIdle()
+
+        assertThat(deleter.callCount).isEqualTo(1)
+        assertThat(isMirrored).isEqualTo(true)
+    }
+
+    @Test
+    fun `backends and changeability should be read on the IO dispatcher`() = runMviTest {
+        val ioDispatcher = TrackingDispatcher(mainDispatcher.testDispatcher)
+        val calls = mutableListOf<Pair<String, Boolean>>()
+        val record = { call: String -> calls += call to ioDispatcher.isRunning }
+        val folder = remoteFolder()
+
+        FolderManagementViewModel(
+            accountId = ACCOUNT_ID,
+            remoteFolderQueryRepository = FakeRemoteFolderQueryRepository(listOf(folder)),
+            remoteFolderRenamerFactory = {
+                record("create renamer")
+                FakeRemoteFolderRenamer(onCanRename = { record("canRename") })
+            },
+            remoteFolderDeleterFactory = {
+                record("create deleter")
+                FakeRemoteFolderDeleter(onCanDelete = { record("canDelete") })
+            },
+            remoteFolderListRefresher = FakeRemoteFolderListRefresher(),
+            ioDispatcher = ioDispatcher,
+        )
+        advanceUntilIdle()
+
+        assertThat(calls).containsExactly(
+            "create renamer" to true,
+            "create deleter" to true,
+            "canRename" to true,
+            "canDelete" to true,
+        )
+    }
+
     private suspend fun MviContext.initializedTurbines(
         testSubject: FolderManagementViewModel,
     ): MviTurbines<State, FolderManagementContract.Effect> {
@@ -307,15 +481,17 @@ class FolderManagementViewModelTest {
     }
 
     private fun createTestSubject(
-        accountId: AccountId = AccountIdFactory.create(),
         repository: RemoteFolderQueryRepository = FakeRemoteFolderQueryRepository(),
         renamer: FakeRemoteFolderRenamer = FakeRemoteFolderRenamer(),
         deleter: FakeRemoteFolderDeleter = FakeRemoteFolderDeleter(),
+        refresher: RemoteFolderListRefresher = FakeRemoteFolderListRefresher(),
     ) = FolderManagementViewModel(
-        accountId = accountId,
+        accountId = ACCOUNT_ID,
         remoteFolderQueryRepository = repository,
         remoteFolderRenamerFactory = RemoteFolderRenamer.Factory { renamer },
         remoteFolderDeleterFactory = RemoteFolderDeleter.Factory { deleter },
+        remoteFolderListRefresher = refresher,
+        ioDispatcher = mainDispatcher.testDispatcher,
     )
 
     private fun doneState(vararg folders: RemoteFolder) = State(
@@ -334,6 +510,43 @@ class FolderManagementViewModelTest {
         name = name,
         type = FolderType.REGULAR,
     )
+
+    private companion object {
+        val ACCOUNT_ID = AccountIdFactory.create()
+    }
+}
+
+/** Runs everything on [delegate] and knows whether something it dispatched is running. */
+private class TrackingDispatcher(private val delegate: CoroutineDispatcher) : CoroutineDispatcher() {
+    var isRunning = false
+        private set
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        delegate.dispatch(
+            context,
+            Runnable {
+                isRunning = true
+                try {
+                    block.run()
+                } finally {
+                    isRunning = false
+                }
+            },
+        )
+    }
+}
+
+private class FakeRemoteFolderListRefresher(
+    private val result: Outcome<Unit, RemoteFolderListRefreshError> = Outcome.success(Unit),
+    private val onRefresh: () -> Unit = {},
+) : RemoteFolderListRefresher {
+    val accountIds = mutableListOf<AccountId>()
+
+    override suspend fun refresh(accountId: AccountId): Outcome<Unit, RemoteFolderListRefreshError> {
+        accountIds += accountId
+        onRefresh()
+        return result
+    }
 }
 
 private class FakeRemoteFolderQueryRepository(
@@ -353,13 +566,18 @@ private class FakeRemoteFolderRenamer(
     override val isRenameSupported: Boolean = true,
     private val result: Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         Outcome.success(RemoteFolderChangeOutcome.Success.Done),
+    private val changeableServerIds: Set<String>? = null,
+    private val onCanRename: () -> Unit = {},
     private val onRename: suspend () -> Unit = {},
 ) : RemoteFolderRenamer {
     var lastFolderServerId: String? = null
     var lastName: String? = null
     var callCount = 0
 
-    override fun canRename(folderServerId: String): Boolean = isRenameSupported
+    override fun canRename(folderServerId: String): Boolean {
+        onCanRename()
+        return isRenameSupported && (changeableServerIds == null || folderServerId in changeableServerIds)
+    }
 
     override suspend fun rename(
         folderServerId: String,
@@ -377,12 +595,17 @@ private class FakeRemoteFolderDeleter(
     override val isDeleteSupported: Boolean = true,
     private val result: Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         Outcome.success(RemoteFolderChangeOutcome.Success.Done),
+    private val changeableServerIds: Set<String>? = null,
+    private val onCanDelete: () -> Unit = {},
     private val onDelete: suspend () -> Unit = {},
 ) : RemoteFolderDeleter {
     var lastFolderServerId: String? = null
     var callCount = 0
 
-    override fun canDelete(folderServerId: String): Boolean = isDeleteSupported
+    override fun canDelete(folderServerId: String): Boolean {
+        onCanDelete()
+        return isDeleteSupported && (changeableServerIds == null || folderServerId in changeableServerIds)
+    }
 
     override suspend fun delete(
         folderServerId: String,

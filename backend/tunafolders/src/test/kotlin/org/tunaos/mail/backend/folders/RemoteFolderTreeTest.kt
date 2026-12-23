@@ -6,7 +6,12 @@ import assertk.assertions.containsExactly
 import assertk.assertions.containsOnly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
+import com.fsck.k9.backend.api.BackendStorage
 import com.fsck.k9.mail.FolderType
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
@@ -60,6 +65,32 @@ class RemoteFolderTreeTest {
 
         assertThat(beforeMirror).isEqualTo(false)
         assertThat(afterMirror).isEqualTo(true)
+    }
+
+    @Test
+    fun `mirrors at the same time create each folder once`() {
+        val firstMirrorReadStore = CountDownLatch(1)
+        val secondMirrorReadStore = CountDownLatch(1)
+        val slowStorage = object : BackendStorage by storage {
+            override fun getFolderServerIds(): List<String> = storage.getFolderServerIds().also {
+                if (firstMirrorReadStore.count > 0) {
+                    firstMirrorReadStore.countDown()
+                    // Leaves the second mirror time to read the store too, which it must not do yet.
+                    secondMirrorReadStore.await(200, TimeUnit.MILLISECONDS)
+                } else {
+                    secondMirrorReadStore.countDown()
+                }
+            }
+        }
+        val testSubject = RemoteFolderTree(slowStorage, provider)
+        var failure: Throwable? = null
+
+        val firstMirror = thread { runCatching { testSubject.mirror(FOLDERS) }.onFailure { failure = it } }
+        firstMirrorReadStore.await()
+        runCatching { testSubject.mirror(FOLDERS) }.onFailure { failure = it }
+        firstMirror.join()
+
+        assertThat(failure).isNull()
     }
 
     @Test

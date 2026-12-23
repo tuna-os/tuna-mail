@@ -10,7 +10,10 @@ interface RemoteFolderRenamer {
     /** False for a no-op implementation returned when the backend doesn't support renaming. */
     val isRenameSupported: Boolean get() = true
 
-    /** Whether the backend considers [folderServerId] safe to rename; unknown and system folders return false. */
+    /**
+     * Whether the backend considers [folderServerId] safe to rename; unknown and system folders return false. May read
+     * the database, so don't call it on the main thread.
+     */
     fun canRename(folderServerId: String): Boolean = false
 
     /**
@@ -24,6 +27,7 @@ interface RemoteFolderRenamer {
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error>
 
     fun interface Factory {
+        /** May create the account's backend, which can block, so don't call it on the main thread. */
         suspend fun create(accountId: AccountId): RemoteFolderRenamer
     }
 }
@@ -35,7 +39,10 @@ interface RemoteFolderDeleter {
     /** False for a no-op implementation returned when the backend doesn't support deletion. */
     val isDeleteSupported: Boolean get() = true
 
-    /** Whether the backend considers [folderServerId] safe to delete; unknown and system folders return false. */
+    /**
+     * Whether the backend considers [folderServerId] safe to delete; unknown and system folders return false. May read
+     * the database, so don't call it on the main thread.
+     */
     fun canDelete(folderServerId: String): Boolean = false
 
     /**
@@ -47,6 +54,7 @@ interface RemoteFolderDeleter {
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error>
 
     fun interface Factory {
+        /** May create the account's backend, which can block, so don't call it on the main thread. */
         suspend fun create(accountId: AccountId): RemoteFolderDeleter
     }
 }

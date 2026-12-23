@@ -2,6 +2,7 @@ package net.thunderbird.feature.account.settings
 
 import kotlin.test.Test
 import net.thunderbird.backend.api.folder.RemoteFolderDeleter
+import net.thunderbird.backend.api.folder.RemoteFolderListRefresher
 import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.common.resources.StringsResourceManager
@@ -25,6 +26,7 @@ internal class FeatureAccountSettingsDiModuleTest {
                 Logger::class,
                 StringsResourceManager::class,
                 RemoteFolderDeleter.Factory::class,
+                RemoteFolderListRefresher::class,
                 RemoteFolderRenamer.Factory::class,
                 RemoteFolderQueryRepository::class,
             ),

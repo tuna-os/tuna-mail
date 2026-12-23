@@ -112,6 +112,14 @@ internal class FolderManagementScreenKtTest : ComposeTest() {
         onNodeWithText(R.string.account_settings_folder_management_unavailable).assertIsDisplayed()
     }
 
+    @Test
+    fun `failed refresh should be shown and not claim that there are no folders`() {
+        setScreen(supportedState().copy(message = Message.RefreshFailed("offline")))
+
+        onNodeWithText("Couldn't refresh folders: offline").assertIsDisplayed()
+        onAllNodesWithText(getString(R.string.account_settings_folder_management_empty)).assertCountEquals(0)
+    }
+
     private fun setScreen(state: State): FakeFolderManagementViewModel {
         val viewModel = FakeFolderManagementViewModel(state)
         setContentWithTheme {
