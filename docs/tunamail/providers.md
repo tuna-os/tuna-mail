@@ -99,7 +99,10 @@ custom domains whose MX record names `mail.tutanota.de`.
   travels in an `X-Tuta-Confidential: yes|no` header, so drafts (local and Tuta's) keep it; the passwords never
   do. A composer the system ended in the background and restores keeps the choice too, in its saved instance
   state, and asks for the passwords again: without that it would come back as off and send the message as
-  ordinary mail. The passwords go from the composer to the backend in memory only, keyed by Message-ID
+  ordinary mail. Picking another account as From (`ComposeOptions.onAccountLeft`) keeps the choice when that
+  account is a Tuta account too, which asks for the passwords again on Send; any other account cannot send
+  confidential mail, so a message marked confidential shows a toast that it now goes as ordinary email. The
+  passwords go from the composer to the backend in memory only, keyed by Message-ID
   (`TutaRecipientPasswords`), never into a draft, the Outbox, the instance state or a log. A message still
   queued after the app restarted reads them from the recipients' Tuta contacts, where Tuta keeps every password
   a send used; a recipient with none fails the send with `password_required` rather than going unencrypted.
