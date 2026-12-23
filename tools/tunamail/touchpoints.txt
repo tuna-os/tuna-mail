@@ -66,6 +66,9 @@ legacy/message/src/main/java/app/k9mail/legacy/message/controller/MessagingListe
 legacy/core/src/main/java/com/fsck/k9/controller/MessagingController.kt
 legacy/core/src/main/java/com/fsck/k9/controller/MessagingControllerWrapper.kt
 legacy/core/src/test/java/com/fsck/k9/controller/MessagingControllerTest.java
+# - MessagingController.refreshFolderList can report its result, so the folder management screen (#55) refreshes through
+#   the controller's queue and never at the same time as a sync's folder refresh.
+legacy/core/src/test/java/com/fsck/k9/controller/MessagingControllerRefreshFolderListTest.kt
 
 # Says that Tuna Mail builds link the GPL-3.0-or-later Tuta and Proton SDKs (appended paragraph).
 NOTICE

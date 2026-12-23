@@ -141,6 +141,7 @@ val featureAccountSettingsDiModule = module {
             remoteFolderRenamerFactory = get<RemoteFolderRenamer.Factory>(),
             remoteFolderDeleterFactory = get<RemoteFolderDeleter.Factory>(),
             remoteFolderListRefresher = get<RemoteFolderListRefresher>(),
+            logger = get<Logger>(),
         )
     }
 

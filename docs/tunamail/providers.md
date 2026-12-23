@@ -197,6 +197,8 @@ are refused, and a rename takes a single name, not a path.
 
 The folder management screen (account settings, "Manage folders") calls them. It offers Rename and Delete only on
 folders the backend says can be changed, as of the last mirrored tree. Its Refresh, and a first load that finds no
-changeable folder, read the folder list from the server through `RemoteFolderListRefresher`. A change that has
-started finishes even if the screen is closed. Account types whose backend implements neither interface (IMAP,
+changeable folder, read the folder list from the server through `RemoteFolderListRefresher`, as a command in
+`MessagingController`'s queue, so never while a sync refreshes the list too. `RemoteFolderTree` runs refreshes and
+changes one at a time, so a list read before a change is not stored after it. A change that has started finishes
+even if the screen is closed. Account types whose backend implements neither interface (IMAP,
 POP3) list their folders but offer no changes.

@@ -24,14 +24,13 @@ internal class TutaFolders(
     backendStorage: BackendStorage,
     private val connection: TutaConnection,
 ) {
-    private val provider = Provider()
-    private val tree = RemoteFolderTree(backendStorage, provider)
+    private val tree = RemoteFolderTree(backendStorage, Provider())
 
     @Volatile
     private var roles: Map<String, FolderRole> = emptyMap()
 
     fun refreshFolderList(): FolderPathDelimiter {
-        tree.mirror(runBlocking { provider.list() })
+        runBlocking { tree.refresh() }
         return FOLDER_DEFAULT_PATH_DELIMITER
     }
 

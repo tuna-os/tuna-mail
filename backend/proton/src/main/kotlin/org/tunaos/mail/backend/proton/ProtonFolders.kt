@@ -37,11 +37,10 @@ internal class ProtonFolderList(
     private val backendStorage: BackendStorage,
     private val api: ProtonApi,
 ) {
-    private val provider = Provider()
-    private val tree = RemoteFolderTree(backendStorage, provider)
+    private val tree = RemoteFolderTree(backendStorage, Provider())
 
     fun refresh() {
-        tree.mirror(protonCall { provider.list() })
+        protonCall { tree.refresh() }
     }
 
     fun isChangeable(folderServerId: String): Boolean = tree.isChangeable(folderServerId)

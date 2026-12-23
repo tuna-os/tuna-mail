@@ -27,6 +27,7 @@ import net.thunderbird.backend.api.folder.RemoteFolderDeleter
 import net.thunderbird.backend.api.folder.RemoteFolderListRefreshError
 import net.thunderbird.backend.api.folder.RemoteFolderListRefresher
 import net.thunderbird.backend.api.folder.RemoteFolderRenamer
+import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.components.core.outcome.Outcome
 import net.thunderbird.components.ui.testing.coroutines.MainDispatcherHelper
 import net.thunderbird.feature.account.AccountId
@@ -452,6 +453,7 @@ class FolderManagementViewModelTest {
                 FakeRemoteFolderDeleter(onCanDelete = { record("canDelete") })
             },
             remoteFolderListRefresher = FakeRemoteFolderListRefresher(),
+            logger = TestLogger(),
             ioDispatcher = ioDispatcher,
         )
         advanceUntilIdle()
@@ -462,6 +464,85 @@ class FolderManagementViewModelTest {
             "canRename" to true,
             "canDelete" to true,
         )
+    }
+
+    @Test
+    fun `account that cannot be resolved should show LoadFailed`() = runMviTest {
+        val refresher = FakeRemoteFolderListRefresher()
+        val failingRenamer = createTestSubject(
+            refresher = refresher,
+            renamerFactory = { error("Account not found") },
+        )
+        val failingDeleter = createTestSubject(
+            refresher = refresher,
+            deleterFactory = { error("Unsupported account type") },
+        )
+
+        advanceUntilIdle()
+
+        val loadFailedState = State(isLoading = false, message = Message.LoadFailed)
+        assertThat(failingRenamer.state.value).isEqualTo(loadFailedState)
+        assertThat(failingDeleter.state.value).isEqualTo(loadFailedState)
+        assertThat(refresher.accountIds).isEmpty()
+    }
+
+    @Test
+    fun `refresh should resolve the backend again after that failed`() = runMviTest {
+        val folder = remoteFolder()
+        val refresher = FakeRemoteFolderListRefresher()
+        var isResolvable = false
+        val testSubject = createTestSubject(
+            repository = FakeRemoteFolderQueryRepository(listOf(folder)),
+            refresher = refresher,
+            renamerFactory = { if (isResolvable) FakeRemoteFolderRenamer() else error("Unavailable") },
+        )
+        advanceUntilIdle()
+
+        testSubject.event(Event.Refresh)
+        advanceUntilIdle()
+        val stateWhileUnresolvable = testSubject.state.value
+        isResolvable = true
+        testSubject.event(Event.Refresh)
+        advanceUntilIdle()
+
+        assertThat(stateWhileUnresolvable).isEqualTo(State(isLoading = false, message = Message.LoadFailed))
+        assertThat(testSubject.state.value).isEqualTo(doneState(folder).copy(message = null))
+        assertThat(refresher.accountIds).containsExactly(ACCOUNT_ID)
+    }
+
+    @Test
+    fun `failure to read changeability should show LoadFailed`() = runMviTest {
+        val testSubject = createTestSubject(
+            repository = FakeRemoteFolderQueryRepository(listOf(remoteFolder())),
+            renamer = FakeRemoteFolderRenamer(onCanRename = { error("Store is gone") }),
+        )
+
+        advanceUntilIdle()
+
+        assertThat(testSubject.state.value)
+            .isEqualTo(State(isLoading = false, canRename = true, canDelete = true, message = Message.LoadFailed))
+    }
+
+    @Test
+    fun `rename and delete that throw should be reported as failed`() = runMviTest {
+        val folder = remoteFolder()
+        val testSubject = createTestSubject(
+            repository = FakeRemoteFolderQueryRepository(listOf(folder)),
+            renamer = FakeRemoteFolderRenamer(onRename = { error("Account not found") }),
+            deleter = FakeRemoteFolderDeleter(onDelete = { error("Store is gone") }),
+        )
+        advanceUntilIdle()
+
+        testSubject.event(Event.RenameFolder(folder, "Renamed"))
+        advanceUntilIdle()
+        val stateAfterRename = testSubject.state.value
+        testSubject.event(Event.DeleteFolder(folder))
+        advanceUntilIdle()
+
+        assertThat(stateAfterRename)
+            .isEqualTo(doneState(folder).copy(message = Message.Failed("Account not found")))
+        assertThat(testSubject.state.value)
+            .isEqualTo(doneState(folder).copy(message = Message.Failed("Store is gone")))
     }
 
     private suspend fun MviContext.initializedTurbines(
@@ -485,12 +566,15 @@ class FolderManagementViewModelTest {
         renamer: FakeRemoteFolderRenamer = FakeRemoteFolderRenamer(),
         deleter: FakeRemoteFolderDeleter = FakeRemoteFolderDeleter(),
         refresher: RemoteFolderListRefresher = FakeRemoteFolderListRefresher(),
+        renamerFactory: RemoteFolderRenamer.Factory = RemoteFolderRenamer.Factory { renamer },
+        deleterFactory: RemoteFolderDeleter.Factory = RemoteFolderDeleter.Factory { deleter },
     ) = FolderManagementViewModel(
         accountId = ACCOUNT_ID,
         remoteFolderQueryRepository = repository,
-        remoteFolderRenamerFactory = RemoteFolderRenamer.Factory { renamer },
-        remoteFolderDeleterFactory = RemoteFolderDeleter.Factory { deleter },
+        remoteFolderRenamerFactory = renamerFactory,
+        remoteFolderDeleterFactory = deleterFactory,
         remoteFolderListRefresher = refresher,
+        logger = TestLogger(),
         ioDispatcher = mainDispatcher.testDispatcher,
     )
 

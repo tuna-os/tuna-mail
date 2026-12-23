@@ -342,15 +342,31 @@ class MessagingController internal constructor(
     }
 
     fun refreshFolderList(accountId: AccountId) {
-        put("refreshFolderList", null) { refreshFolderListSynchronous(accountId) }
+        refreshFolderList(accountId) {}
     }
 
-    fun refreshFolderListSynchronous(accountId: AccountId) {
-        try {
+    /**
+     * Refreshes the folder list when it's this command's turn, so never while another command refreshes it. Then calls
+     * [onFinished] on the controller thread, with what went wrong or `null` if nothing did.
+     */
+    fun refreshFolderList(accountId: AccountId, onFinished: (Exception?) -> Unit) {
+        put("refreshFolderList", null) {
+            var failure: Exception? = IllegalStateException("Refreshing the folder list was aborted")
+            try {
+                failure = refreshFolderListSynchronous(accountId)
+            } finally {
+                onFinished(failure)
+            }
+        }
+    }
+
+    /** Returns what went wrong, or `null` if nothing did. */
+    fun refreshFolderListSynchronous(accountId: AccountId): Exception? {
+        return try {
             if (isAuthenticationProblem(accountId, true)) {
                 logger.debug(TAG) { "Authentication will fail. Skip refreshing the folder list." }
                 handleAuthenticationFailure(accountId, true)
-                return
+                return AuthenticationFailedException("The account has to sign in again")
             }
 
             val backend = getBackend(accountId)
@@ -369,9 +385,11 @@ class MessagingController internal constructor(
                 }
                 updatedAccount.updateLastFolderListRefreshTime(now)
             }
+            null
         } catch (e: Exception) {
             logger.error(TAG, e) { "Could not refresh folder list for account $accountId" }
             handleException(accountId, e)
+            e
         }
     }
 

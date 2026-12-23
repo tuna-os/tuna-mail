@@ -2,6 +2,7 @@ package net.thunderbird.app.common.feature.mail
 
 import com.fsck.k9.backend.BackendManager
 import com.fsck.k9.backends.ImapBackendFactory
+import com.fsck.k9.controller.MessagingController
 import com.fsck.k9.mailstore.DefaultSpecialFolderUpdaterFactory
 import net.thunderbird.app.common.feature.mail.message.mailMessageDiModule
 import net.thunderbird.backend.api.folder.RemoteFolderCreator
@@ -59,10 +60,10 @@ internal val appCommonFeatureMailDiModule = module {
     }
 
     single<RemoteFolderListRefresher> {
-        BackendRemoteFolderListRefresher(
-            accountManager = get(),
-            logger = get(),
-            refreshBackend = { get<BackendManager>().getBackend(it).refreshFolderList() },
+        QueuedRemoteFolderListRefresher(
+            enqueueRefresh = { accountId, onFinished ->
+                get<MessagingController>().refreshFolderList(accountId, onFinished)
+            },
         )
     }
 }
