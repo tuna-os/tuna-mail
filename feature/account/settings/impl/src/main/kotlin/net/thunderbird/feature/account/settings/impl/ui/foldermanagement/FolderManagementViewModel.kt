@@ -30,8 +30,6 @@ internal class FolderManagementViewModel(
     init {
         viewModelScope.launch {
             resolveCapabilities()
-        }
-        viewModelScope.launch {
             loadFolders()
         }
     }
@@ -53,33 +51,60 @@ internal class FolderManagementViewModel(
     override fun event(event: Event) {
         when (event) {
             is Event.OnBackPressed -> emitEffect(Effect.NavigateBack)
-            is Event.Refresh -> viewModelScope.launch { loadFolders() }
+
+            is Event.Refresh -> {
+                if (!state.value.isLoading && !state.value.isChanging) {
+                    viewModelScope.launch { loadFolders() }
+                }
+            }
+
             is Event.RenameFolder -> renameFolder(event.folder, event.newName)
+
             is Event.DeleteFolder -> deleteFolder(event.folder)
         }
     }
 
     private fun renameFolder(folder: RemoteFolder, newName: String) {
-        val renamer = remoteFolderRenamer
-        if (renamer?.isRenameSupported != true) {
-            updateState { state -> state.copy(message = Message.OperationUnavailable) }
-            return
-        }
+        if (state.value.isChanging) return
 
-        viewModelScope.launch {
-            showOutcome(renamer.rename(folder.serverId, newName))
+        val renamer = remoteFolderRenamer
+        when {
+            renamer?.isRenameSupported != true ->
+                updateState { state -> state.copy(message = Message.OperationUnavailable) }
+
+            folder.serverId in state.value.renameableFolderServerIds ->
+                beginChange { renamer.rename(folder.serverId, newName) }
         }
     }
 
     private fun deleteFolder(folder: RemoteFolder) {
-        val deleter = remoteFolderDeleter
-        if (deleter?.isDeleteSupported != true) {
-            updateState { state -> state.copy(message = Message.OperationUnavailable) }
-            return
-        }
+        if (state.value.isChanging) return
 
+        val deleter = remoteFolderDeleter
+        when {
+            deleter?.isDeleteSupported != true ->
+                updateState { state -> state.copy(message = Message.OperationUnavailable) }
+
+            folder.serverId in state.value.deletableFolderServerIds ->
+                beginChange { deleter.delete(folder.serverId) }
+        }
+    }
+
+    private fun beginChange(
+        change: suspend () -> Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error>,
+    ) {
+        updateState { state -> state.copy(isChanging = true, message = Message.Working) }
         viewModelScope.launch {
-            showOutcome(deleter.delete(folder.serverId))
+            try {
+                showOutcome(change())
+            } finally {
+                updateState { state ->
+                    state.copy(
+                        isChanging = false,
+                        message = state.message.takeUnless { it == Message.Working },
+                    )
+                }
+            }
         }
     }
 
@@ -93,7 +118,14 @@ internal class FolderManagementViewModel(
     }
 
     private suspend fun loadFolders() {
-        updateState { state -> state.copy(isLoading = true, message = null) }
+        updateState {
+            it.copy(
+                isLoading = true,
+                renameableFolderServerIds = emptySet(),
+                deletableFolderServerIds = emptySet(),
+                message = null,
+            )
+        }
         queryFolders(successMessage = null)
     }
 
@@ -104,10 +136,37 @@ internal class FolderManagementViewModel(
     private suspend fun queryFolders(successMessage: Message?) {
         remoteFolderQueryRepository.getAllByAccountId(accountId).handle(
             onSuccess = { folders ->
-                updateState { state -> state.copy(isLoading = false, folders = folders, message = successMessage) }
+                val renameableFolderServerIds = remoteFolderRenamer
+                    ?.takeIf { it.isRenameSupported }
+                    ?.let { renamer ->
+                        folders.filter { renamer.canRename(it.serverId) }.mapTo(mutableSetOf()) { it.serverId }
+                    }
+                    .orEmpty()
+                val deletableFolderServerIds = remoteFolderDeleter
+                    ?.takeIf { it.isDeleteSupported }
+                    ?.let { deleter ->
+                        folders.filter { deleter.canDelete(it.serverId) }.mapTo(mutableSetOf()) { it.serverId }
+                    }
+                    .orEmpty()
+                updateState { state ->
+                    state.copy(
+                        isLoading = false,
+                        folders = folders,
+                        renameableFolderServerIds = renameableFolderServerIds,
+                        deletableFolderServerIds = deletableFolderServerIds,
+                        message = successMessage,
+                    )
+                }
             },
             onFailure = {
-                updateState { state -> state.copy(isLoading = false, message = Message.LoadFailed) }
+                updateState { state ->
+                    state.copy(
+                        isLoading = false,
+                        renameableFolderServerIds = emptySet(),
+                        deletableFolderServerIds = emptySet(),
+                        message = Message.LoadFailed,
+                    )
+                }
             },
         )
     }

@@ -10,6 +10,9 @@ import assertk.assertions.isEqualTo
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderDeleter
 import net.thunderbird.backend.api.folder.RemoteFolderRenamer
@@ -55,6 +58,80 @@ class FolderManagementViewModelTest {
         assertThat(turbines.awaitStateItem()).isEqualTo(doneState(renamedFolder))
         assertThat(renamer.lastFolderServerId).isEqualTo(folder.serverId)
         assertThat(renamer.lastName).isEqualTo("Renamed")
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `rename should show working and ignore a second rename while pending`() = runMviTest {
+        val folder = remoteFolder()
+        val repository = FakeRemoteFolderQueryRepository(listOf(folder))
+        val requestStarted = CompletableDeferred<Unit>()
+        val completeRequest = CompletableDeferred<Unit>()
+        val renamer = FakeRemoteFolderRenamer(
+            onRename = {
+                requestStarted.complete(Unit)
+                completeRequest.await()
+                repository.folders = listOf(folder.copy(name = "Renamed"))
+            },
+        )
+        val testSubject = createTestSubject(
+            repository = repository,
+            renamer = renamer,
+        )
+
+        val turbines = initializedTurbines(testSubject)
+        val event = Event.RenameFolder(folder, "Renamed")
+        testSubject.event(event)
+        val workingState = turbines.awaitStateItem()
+        testScope.runCurrent()
+        testSubject.event(event)
+
+        assertThat(workingState.isChanging).isEqualTo(true)
+        assertThat(workingState.message).isEqualTo(Message.Working)
+        assertThat(requestStarted.isCompleted).isEqualTo(true)
+
+        completeRequest.complete(Unit)
+        advanceUntilIdle()
+
+        assertThat(renamer.callCount).isEqualTo(1)
+        assertThat(turbines.awaitStateItem()).isEqualTo(doneState(folder.copy(name = "Renamed")))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `delete should ignore a second delete while pending`() = runMviTest {
+        val folder = remoteFolder()
+        val repository = FakeRemoteFolderQueryRepository(listOf(folder))
+        val requestStarted = CompletableDeferred<Unit>()
+        val completeRequest = CompletableDeferred<Unit>()
+        val deleter = FakeRemoteFolderDeleter(
+            onDelete = {
+                requestStarted.complete(Unit)
+                completeRequest.await()
+                repository.folders = emptyList()
+            },
+        )
+        val testSubject = createTestSubject(
+            repository = repository,
+            deleter = deleter,
+        )
+
+        val turbines = initializedTurbines(testSubject)
+        val event = Event.DeleteFolder(folder)
+        testSubject.event(event)
+        val workingState = turbines.awaitStateItem()
+        testScope.runCurrent()
+        testSubject.event(event)
+
+        assertThat(workingState.isChanging).isEqualTo(true)
+        assertThat(workingState.message).isEqualTo(Message.Working)
+        assertThat(requestStarted.isCompleted).isEqualTo(true)
+
+        completeRequest.complete(Unit)
+        advanceUntilIdle()
+
+        assertThat(deleter.callCount).isEqualTo(1)
+        assertThat(turbines.awaitStateItem()).isEqualTo(doneState())
     }
 
     @Test
@@ -226,6 +303,8 @@ class FolderManagementViewModelTest {
         folders = folders.toList(),
         canRename = true,
         canDelete = true,
+        renameableFolderServerIds = folders.mapTo(mutableSetOf()) { it.serverId },
+        deletableFolderServerIds = folders.mapTo(mutableSetOf()) { it.serverId },
         message = Message.Done,
     )
 
@@ -254,15 +333,19 @@ private class FakeRemoteFolderRenamer(
     override val isRenameSupported: Boolean = true,
     private val result: Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         Outcome.success(RemoteFolderChangeOutcome.Success.Done),
-    private val onRename: () -> Unit = {},
+    private val onRename: suspend () -> Unit = {},
 ) : RemoteFolderRenamer {
     var lastFolderServerId: String? = null
     var lastName: String? = null
+    var callCount = 0
+
+    override fun canRename(folderServerId: String): Boolean = isRenameSupported
 
     override suspend fun rename(
         folderServerId: String,
         newName: String,
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> {
+        callCount++
         lastFolderServerId = folderServerId
         lastName = newName
         onRename()
@@ -274,13 +357,17 @@ private class FakeRemoteFolderDeleter(
     override val isDeleteSupported: Boolean = true,
     private val result: Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         Outcome.success(RemoteFolderChangeOutcome.Success.Done),
-    private val onDelete: () -> Unit = {},
+    private val onDelete: suspend () -> Unit = {},
 ) : RemoteFolderDeleter {
     var lastFolderServerId: String? = null
+    var callCount = 0
+
+    override fun canDelete(folderServerId: String): Boolean = isDeleteSupported
 
     override suspend fun delete(
         folderServerId: String,
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> {
+        callCount++
         lastFolderServerId = folderServerId
         onDelete()
         return result

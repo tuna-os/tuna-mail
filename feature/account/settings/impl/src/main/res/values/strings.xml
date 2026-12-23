@@ -210,6 +210,7 @@
     <string name="account_settings_folder_management_delete_confirmation">Delete \"%1$s\" and all of its subfolders?</string>
     <string name="account_settings_folder_management_refresh">Refresh folders</string>
     <string name="account_settings_folder_management_loading">Loading folders...</string>
+    <string name="account_settings_folder_management_working">Updating folder...</string>
     <string name="account_settings_folder_management_empty">No folders</string>
     <string name="account_settings_folder_management_done">Done</string>
     <string name="account_settings_folder_management_not_found">Not found</string>

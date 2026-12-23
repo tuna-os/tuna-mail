@@ -13,7 +13,10 @@ internal interface FolderManagementContract {
         val folders: List<RemoteFolder> = emptyList(),
         val canRename: Boolean = false,
         val canDelete: Boolean = false,
+        val renameableFolderServerIds: Set<String> = emptySet(),
+        val deletableFolderServerIds: Set<String> = emptySet(),
         val isUnsupported: Boolean = false,
+        val isChanging: Boolean = false,
         val message: Message? = null,
     )
 
@@ -29,6 +32,7 @@ internal interface FolderManagementContract {
     }
 
     sealed interface Message {
+        data object Working : Message
         data object Done : Message
         data object NotFound : Message
         data class Rejected(val reason: String) : Message

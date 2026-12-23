@@ -35,6 +35,8 @@ internal class TutaFolders(
         return FOLDER_DEFAULT_PATH_DELIMITER
     }
 
+    fun isChangeable(folderServerId: String): Boolean = tree.isChangeable(folderServerId)
+
     /**
      * Creates the folder at [path] (`Parent/Child`; the parent must exist). A folder already at [path] counts as
      * created unless [mustCreate].

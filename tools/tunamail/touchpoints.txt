@@ -42,6 +42,8 @@ app-common/src/main/kotlin/net/thunderbird/app/common/feature/mail/AppCommonFeat
 # - The folder management screen (#55; new files in feature/account/settings/impl/.../ui/foldermanagement) renames
 #   and deletes folders for backends that implement RemoteFolderRenamer/RemoteFolderDeleter. It needs a route, an
 #   entry in the general account settings, strings, and the bindings that resolve the account's backend.
+# - SettingTopBar must retain actions when no subtitle is shown, so folder management can refresh while loaded.
+core/ui/setting/impl-dialog/src/main/kotlin/net/thunderbird/core/ui/setting/dialog/ui/components/SettingTopBar.kt
 app-common/build.gradle.kts
 feature/account/settings/api/src/main/kotlin/net/thunderbird/feature/account/settings/api/AccountSettingsRoute.kt
 feature/account/settings/impl/build.gradle.kts

@@ -35,7 +35,6 @@ import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderM
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Event
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Message
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.State
-import net.thunderbird.feature.mail.folder.FolderType
 import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
 import net.thunderbird.feature.mail.folder.api.RemoteFolder
 import org.koin.compose.koinInject
@@ -130,6 +129,7 @@ private fun messageText(
     message: Message?,
     isLoading: Boolean,
 ): String? = when (message) {
+    Message.Working -> stringResource(R.string.account_settings_folder_management_working)
     Message.Done -> stringResource(R.string.account_settings_folder_management_done)
     Message.NotFound -> stringResource(R.string.account_settings_folder_management_not_found)
     is Message.Rejected -> stringResource(R.string.account_settings_folder_management_rejected, message.reason)
@@ -156,13 +156,14 @@ private fun folderSettings(
         add(textItem(id = "folder_management_empty", textResId = R.string.account_settings_folder_management_empty))
     }
     state.folders.forEach { folder ->
-        val isUserFolder = folder.type == FolderType.REGULAR
         add(
             SettingDecoration.Custom(id = "folder_management_${folder.id}") { modifier ->
                 FolderManagementItem(
                     folder = folder,
-                    canRename = state.canRename && isUserFolder,
-                    canDelete = state.canDelete && isUserFolder,
+                    canRename =
+                    state.canRename && !state.isChanging && folder.serverId in state.renameableFolderServerIds,
+                    canDelete =
+                    state.canDelete && !state.isChanging && folder.serverId in state.deletableFolderServerIds,
                     onRename = { onRename(folder) },
                     onDelete = { onDelete(folder) },
                     modifier = modifier,

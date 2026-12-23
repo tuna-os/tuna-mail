@@ -44,6 +44,8 @@ internal class ProtonFolderList(
         tree.mirror(protonCall { provider.list() })
     }
 
+    fun isChangeable(folderServerId: String): Boolean = tree.isChangeable(folderServerId)
+
     /**
      * Creates a user folder at [path] (`Parent/Child`; the parent must be a user folder). A folder or label already
      * at [path] counts as created unless [mustCreate].

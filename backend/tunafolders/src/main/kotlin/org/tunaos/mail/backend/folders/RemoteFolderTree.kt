@@ -18,6 +18,12 @@ class RemoteFolderTree<F>(
     private val backendStorage: BackendStorage,
     private val provider: RemoteFolderProvider<F>,
 ) {
+    @Volatile
+    private var changeableFolderIds: Set<String> = emptySet()
+
+    /** Whether [folderServerId] is changeable according to the provider's most recently mirrored tree. */
+    fun isChangeable(folderServerId: String): Boolean = folderServerId in changeableFolderIds
+
     /** Makes the store's folders those in [folders], the provider's whole tree. */
     fun mirror(folders: List<F>) {
         val nodes = folders.map(provider::toNode)
@@ -41,6 +47,7 @@ class RemoteFolderTree<F>(
             )
             deleteFolders((localIds - nodesById.keys).toList())
         }
+        changeableFolderIds = nodes.filter { it.isChangeable }.mapTo(mutableSetOf()) { it.id }
         provider.onMirrored(folders)
     }
 

@@ -8,6 +8,8 @@ import net.thunderbird.components.core.outcome.Outcome
 internal object NoOpRemoteFolderRenamer : RemoteFolderRenamer {
     override val isRenameSupported: Boolean = false
 
+    override fun canRename(folderServerId: String): Boolean = false
+
     override suspend fun rename(
         folderServerId: String,
         newName: String,
@@ -17,6 +19,8 @@ internal object NoOpRemoteFolderRenamer : RemoteFolderRenamer {
 
 internal object NoOpRemoteFolderDeleter : RemoteFolderDeleter {
     override val isDeleteSupported: Boolean = false
+
+    override fun canDelete(folderServerId: String): Boolean = false
 
     override suspend fun delete(
         folderServerId: String,

@@ -85,6 +85,16 @@ class TutaBackendTest {
     }
 
     @Test
+    fun `only custom folders are reported as changeable`() {
+        backend.refreshFolderList()
+
+        assertThat(backend.canRename(INBOX)).isFalse()
+        assertThat(backend.canDelete(INBOX)).isFalse()
+        assertThat(backend.canRename(WORK)).isTrue()
+        assertThat(backend.canDelete(WORK)).isTrue()
+    }
+
+    @Test
     fun `a folder's role is looked up in the mirrored tree`() {
         val folders = TutaFolders(storage, TutaConnection(api, sessions))
 

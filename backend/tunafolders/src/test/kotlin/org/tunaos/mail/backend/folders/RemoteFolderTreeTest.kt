@@ -36,6 +36,15 @@ class RemoteFolderTreeTest {
     }
 
     @Test
+    fun `changeability comes from provider nodes and unknown folders are not changeable`() {
+        testSubject.mirror(FOLDERS)
+
+        assertThat(testSubject.isChangeable(WORK)).isEqualTo(true)
+        assertThat(testSubject.isChangeable(INBOX)).isEqualTo(false)
+        assertThat(testSubject.isChangeable("unknown")).isEqualTo(false)
+    }
+
+    @Test
     fun `mirror renames changed folders and drops deleted ones`() {
         testSubject.mirror(FOLDERS)
 

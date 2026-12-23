@@ -85,10 +85,14 @@ class ProtonBackend(
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         withContext(Dispatchers.IO) { folderList.rename(folderServerId, newName) }
 
+    override fun canRename(folderServerId: String): Boolean = folderList.isChangeable(folderServerId)
+
     override suspend fun delete(
         folderServerId: String,
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         withContext(Dispatchers.IO) { folderList.delete(folderServerId) }
+
+    override fun canDelete(folderServerId: String): Boolean = folderList.isChangeable(folderServerId)
 
     override fun sync(folderServerId: String, syncConfig: SyncConfig, listener: SyncListener) {
         messageSync.sync(folderServerId, syncConfig, listener)

@@ -28,6 +28,7 @@ import net.thunderbird.feature.account.AccountIdFactory
 import net.thunderbird.feature.account.settings.R
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Effect
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Event
+import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Message
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.State
 import net.thunderbird.feature.mail.folder.FolderIdFactory
 import net.thunderbird.feature.mail.folder.FolderType
@@ -53,6 +54,30 @@ internal class FolderManagementScreenKtTest : ComposeTest() {
         setScreen(supportedState(*systemFolders.toTypedArray()))
 
         onNodeWithText("INBOX").assertExists()
+        onAllNodesWithText(getString(R.string.account_settings_folder_management_rename)).assertCountEquals(0)
+        onAllNodesWithContentDescription(getString(R.string.account_settings_folder_management_delete))
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `should not offer rename or delete for a regular folder the backend says is not changeable`() {
+        val folder = remoteFolder("Starred")
+        val state = supportedState(folder).copy(
+            renameableFolderServerIds = emptySet(),
+            deletableFolderServerIds = emptySet(),
+        )
+        setScreen(state)
+
+        onAllNodesWithText(getString(R.string.account_settings_folder_management_rename)).assertCountEquals(0)
+        onAllNodesWithContentDescription(getString(R.string.account_settings_folder_management_delete))
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `should show working status and hide actions while a folder change is in progress`() {
+        setScreen(supportedState(remoteFolder("Work")).copy(isChanging = true, message = Message.Working))
+
+        onNodeWithText(R.string.account_settings_folder_management_working).assertIsDisplayed()
         onAllNodesWithText(getString(R.string.account_settings_folder_management_rename)).assertCountEquals(0)
         onAllNodesWithContentDescription(getString(R.string.account_settings_folder_management_delete))
             .assertCountEquals(0)
@@ -105,6 +130,12 @@ internal class FolderManagementScreenKtTest : ComposeTest() {
         folders = folders.toList(),
         canRename = true,
         canDelete = true,
+        renameableFolderServerIds = folders.filter {
+            it.type == FolderType.REGULAR
+        }.mapTo(mutableSetOf()) { it.serverId },
+        deletableFolderServerIds = folders.filter {
+            it.type == FolderType.REGULAR
+        }.mapTo(mutableSetOf()) { it.serverId },
     )
 
     private fun remoteFolder(name: String, type: FolderType = FolderType.REGULAR) = RemoteFolder(
