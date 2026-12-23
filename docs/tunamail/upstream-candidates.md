@@ -90,6 +90,10 @@ When upstream merges one, delete its section here, remove the files it touched f
   ways to hook into the sending process"; no issue asks for this seam itself.
 - **Touchpoints:** `MessageCompose.java`. New files: `ComposeExtension.kt` (in
   `feature/mail/message/composer/api`), `ComposeExtensionHost.kt` and its test.
+- **Not on the branch yet:** our `main` added `ComposeOptions.onAccountLeft`,
+  `ComposeExtensionHost.onAccountChanged` and its call in `MessageCompose.onAccountChosen` in #82, on top of
+  the merged branch. The text below describes them; commit them on the branch, and merge the branch into our
+  `main` again, before opening the pull request, or those lines stay fork-only after upstream takes it.
 
 > **Title:** feat(composer): let an account type add send options to the composer
 >
@@ -103,18 +107,20 @@ When upstream merges one, delete its section here, remove the files it touched f
 > - `ComposeExtension` (in `:feature:mail:message:composer:api`): every extension bound in Koin is asked, for
 >   the account the composer sends from, for its `ComposeOptions`, or null.
 > - `ComposeOptions`: add or update menu items when the menu is prepared, handle their clicks, hold a send until
->   it may go (`beforeSend`, which calls back once ready), add headers to the built draft or message, and read a
->   reopened draft's headers back.
+>   it may go (`beforeSend`, which calls back once ready), add headers to the built draft or message, read a
+>   reopened draft's headers back, and hand a per-message choice on when the composer leaves their account
+>   (`onAccountLeft`, given the next account's options or null; a no-op by default).
 > - `ComposeExtensionHost` (beside `MessageCompose`): resolves the options again whenever the composer switches
->   account, removes the previous account's menu items, and is a no-op when nothing is bound — so K-9 Mail and
->   Thunderbird behave exactly as before.
+>   account (`onAccountChanged`), tells the options it leaves which ones follow, removes the previous account's
+>   menu items, and is a no-op when nothing is bound, so K-9 Mail and Thunderbird behave exactly as before.
 >
 > `MessageCompose` gains a host field and a call into it in each of `onPrepareOptionsMenu`, `onOptionsItemSelected`,
 > `performSendAfterChecks` (so the attachment-loading and sent-folder continuations go through it too),
-> `onMessageBuildSuccess` and `processDraftMessage`.
+> `onMessageBuildSuccess`, `processDraftMessage` and `onAccountChosen`.
 >
 > **Tests:** `ComposeExtensionHostTest` (no extension bound, headers on drafts and sends, accounts without
-> options, a reopened draft's headers, menu items following the account). `:legacy:ui:legacy:testDebugUnitTest`
+> options, a reopened draft's headers, menu items following the account, the options left told which options
+> follow them, a message built after an account change). `:legacy:ui:legacy:testDebugUnitTest`
 > (that class), `detekt` and `spotlessCheck` pass.
 >
 > **Not verified:** on a device with K-9 Mail or Thunderbird, where nothing is bound and every call returns at
