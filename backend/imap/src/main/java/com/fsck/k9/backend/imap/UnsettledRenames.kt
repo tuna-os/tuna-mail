@@ -16,12 +16,17 @@ private const val EXTRA_UNSUBSCRIBED_RENAMES = "imapUnsubscribedFolderRenames"
 private const val RENAME_SEPARATOR = "\n"
 private const val ID_SEPARATOR = "\t"
 
+private const val STARTED_RENAME_FIELD_COUNT = 3
+
 internal data class FolderRename(val oldServerId: String, val newServerId: String)
+
+/** @property wasSubscribed Whether the folder was subscribed before the rename, so its new name has to be, too. */
+internal data class StartedRename(val rename: FolderRename, val wasSubscribed: Boolean)
 
 /**
  * Renames the server may not have finished: those whose outcome is unknown because the answer got lost, and those
- * whose new name isn't subscribed yet. A folder list refresh must not take such a folder for a removed one, as that
- * would discard the local folder. Kept in the store, so this also holds after a restart.
+ * whose new name isn't subscribed yet although the old one was. A folder list refresh must not take such a folder for
+ * a removed one, as that would discard the local folder. Kept in the store, so this also holds after a restart.
  */
 internal class UnsettledRenames(
     private val backendStorage: BackendStorage,
@@ -29,9 +34,17 @@ internal class UnsettledRenames(
     private val logger: Logger,
 ) {
     /** The rename that was sent to the server, or is about to be, and whose outcome isn't known. */
-    var startedRename: FolderRename?
-        get() = readRenames(EXTRA_STARTED_RENAME).firstOrNull()
-        set(value) = writeRenames(EXTRA_STARTED_RENAME, listOfNotNull(value))
+    var startedRename: StartedRename?
+        get() {
+            val fields = backendStorage.getExtraString(EXTRA_STARTED_RENAME).orEmpty().split(ID_SEPARATOR)
+            if (fields.size != STARTED_RENAME_FIELD_COUNT) return null
+            val (oldServerId, newServerId, wasSubscribed) = fields
+            return StartedRename(FolderRename(oldServerId, newServerId), wasSubscribed.toBoolean())
+        }
+        set(value) {
+            val fields = value?.run { listOf(rename.oldServerId, rename.newServerId, wasSubscribed.toString()) }
+            backendStorage.setExtraString(EXTRA_STARTED_RENAME, fields.orEmpty().joinToString(ID_SEPARATOR))
+        }
 
     private var unsubscribedRenames: List<FolderRename>
         get() = readRenames(EXTRA_UNSUBSCRIBED_RENAMES)
@@ -43,8 +56,8 @@ internal class UnsettledRenames(
      * @return [folderList], where the folders to show include renamed ones that aren't subscribed.
      */
     fun settle(folderList: NormalizedFolderList): NormalizedFolderList {
-        startedRename?.let { rename ->
-            if (folderList.isRenamed(rename)) completeInStore(rename) else startedRename = null
+        startedRename?.let { (rename, _) ->
+            if (folderList.isRenamed(rename)) completeStartedRename() else startedRename = null
         }
 
         val renamedServerIds = unsubscribedRenames.map { it.newServerId }
@@ -53,8 +66,12 @@ internal class UnsettledRenames(
         return folderList.copy(folders = folderList.folders + hiddenFolders)
     }
 
-    /** Call [moveSubscriptions] afterwards. Every step can be repeated, in case the app is stopped in between. */
-    fun completeInStore(rename: FolderRename) {
+    /**
+     * Call this when the server has carried out [startedRename], and [moveSubscriptions] afterwards. Every step can be
+     * repeated, in case the app is stopped in between.
+     */
+    fun completeStartedRename() {
+        val (rename, wasSubscribed) = startedRename ?: return
         val storedServerIds = backendStorage.getFolderServerIds()
         if (rename.oldServerId in storedServerIds) {
             backendStorage.updateFolders {
@@ -68,8 +85,10 @@ internal class UnsettledRenames(
         val (previousRenames, otherRenames) = unsubscribedRenames
             .filter { it.newServerId != rename.newServerId }
             .partition { it.newServerId == rename.oldServerId }
-        val subscribedServerId = previousRenames.firstOrNull()?.oldServerId ?: rename.oldServerId
-        unsubscribedRenames = otherRenames + FolderRename(subscribedServerId, rename.newServerId)
+        val subscribedServerId = previousRenames.firstOrNull()?.oldServerId
+            ?: rename.oldServerId.takeIf { wasSubscribed }
+        unsubscribedRenames = otherRenames +
+            listOfNotNull(subscribedServerId?.let { FolderRename(it, rename.newServerId) })
         startedRename = null
     }
 

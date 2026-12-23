@@ -174,6 +174,50 @@ class CommandRenameFolderTest {
     }
 
     @Test
+    fun `rename of an unsubscribed folder should not subscribe it`() {
+        imapStore.addFolders("Old")
+        imapStore.subscriptions -= "Old"
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+
+        val outcomes = listOf(testSubject.rename("Old", "New"), testSubject.rename("New", "Newer"))
+        refreshFolderList()
+
+        assertThat(outcomes).containsExactly(DONE, DONE)
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX")
+        assertThat(backendStorage.getFolder("Newer")).isSameInstanceAs(localFolder)
+    }
+
+    @Test
+    fun `refresh should not subscribe an unsubscribed folder of a rename whose outcome was unknown`() {
+        imapStore.addFolders("Old")
+        imapStore.subscriptions -= "Old"
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+        loseConnectionAfterRename()
+        testSubject.rename("Old", "New")
+        imapStore.beforeReadingFolders = {}
+
+        refreshFolderList()
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX")
+        assertThat(backendStorage.getFolder("New")).isSameInstanceAs(localFolder)
+    }
+
+    @Test
+    fun `rename should not be sent if the connection is lost while reading the subscription`() {
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        imapStore.beforeReadingSubscription = { throw MessagingException("connection lost") }
+
+        val outcome = testSubject.rename("Old", "New")
+
+        assertThat(outcome).isEqualTo(Outcome.failure(Error.Failed("connection lost")))
+        assertThat(imapStore.renames).isEmpty()
+        assertThat(backendStorage.getFolderServerIds()).containsExactlyInAnyOrder("INBOX", "Old")
+    }
+
+    @Test
     fun `refresh should keep a renamed folder whose new name could not be subscribed`() {
         for (onSubscribe in listOf({ false }, { throw MessagingException("connection lost") })) {
             val imapStore = FakeRenamingImapStore().apply {

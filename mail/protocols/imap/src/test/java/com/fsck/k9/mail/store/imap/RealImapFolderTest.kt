@@ -349,6 +349,46 @@ class RealImapFolderTest {
     }
 
     @Test
+    fun `isSubscribed() should ask for the encoded name with the configured prefix`() {
+        val imapStore = FakeInternalImapStore(config = imapStoreConfig, imapPrefix = "INBOX", pathDelimiter = ".")
+        val testSubject = createFolder("über", internalImapStore = imapStore)
+        whenever(imapConnection.executeSimpleCommand("""LSUB "" "INBOX.&APw-ber"""")).thenReturn(
+            listOf(createImapResponse("""* LSUB () "." "INBOX.&APw-ber""""), createImapResponse("5 OK Success")),
+        )
+
+        val isSubscribed = testSubject.isSubscribed()
+
+        assertThat(isSubscribed).isTrue()
+    }
+
+    @Test
+    fun `isSubscribed() should ignore other folders and names that can't be selected`() {
+        val testSubject = createFolder("Old*")
+        whenever(imapConnection.executeSimpleCommand("""LSUB "" "Old*"""")).thenReturn(
+            listOf(
+                createImapResponse("""* LSUB () "." "Older""""),
+                createImapResponse("""* LSUB (\Noselect) "." "Old*""""),
+                createImapResponse("5 OK Success"),
+            ),
+        )
+
+        val isSubscribed = testSubject.isSubscribed()
+
+        assertThat(isSubscribed).isFalse()
+    }
+
+    @Test
+    fun `isSubscribed() refused by the server should return false`() {
+        val testSubject = createFolder("Old")
+        doThrow(NegativeImapResponseException::class)
+            .whenever(imapConnection).executeSimpleCommand("""LSUB "" "Old"""")
+
+        val isSubscribed = testSubject.isSubscribed()
+
+        assertThat(isSubscribed).isFalse()
+    }
+
+    @Test
     fun `subscribe() refused by the server should return false`() {
         val testSubject = createFolder("New")
         doThrow(NegativeImapResponseException::class)

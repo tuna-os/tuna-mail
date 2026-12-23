@@ -296,37 +296,46 @@ internal class RealImapFolder(
         val escapedNewName = ImapUtility.encodeString(newFolder.encodedName)
 
         // https://datatracker.ietf.org/doc/html/rfc3501#section-6.3.5
-        return executeFolderListCommand("RENAME $escapedOldName $escapedNewName")
+        return executeFolderListCommand("RENAME $escapedOldName $escapedNewName") != null
+    }
+
+    @Throws(MessagingException::class)
+    override fun isSubscribed(): Boolean {
+        val name = prefixedName
+        val escapedName = ImapUtility.encodeString(folderNameCodec.encode(name))
+        val responses = executeFolderListCommand("LSUB \"\" $escapedName").orEmpty()
+
+        // A name can contain wildcard characters, so there may be responses for other folders.
+        return ListResponse.parseLsub(responses).any { it.name == name && !it.hasAttribute("\\NoSelect") }
     }
 
     @Throws(MessagingException::class)
     override fun subscribe(): Boolean {
-        return executeFolderListCommand("SUBSCRIBE ${ImapUtility.encodeString(encodedName)}")
+        return executeFolderListCommand("SUBSCRIBE ${ImapUtility.encodeString(encodedName)}") != null
     }
 
     @Throws(MessagingException::class)
     override fun unsubscribe(): Boolean {
-        return executeFolderListCommand("UNSUBSCRIBE ${ImapUtility.encodeString(encodedName)}")
+        return executeFolderListCommand("UNSUBSCRIBE ${ImapUtility.encodeString(encodedName)}") != null
     }
 
     /**
      * Executes a command that, like CREATE, works whether or not the folder is open. Doesn't log the folder's name.
      *
-     * @return `false` when the server refuses the command.
+     * @return the responses, or `null` when the server refuses the command.
      */
     @Throws(MessagingException::class)
-    private fun executeFolderListCommand(command: String): Boolean {
+    private fun executeFolderListCommand(command: String): List<ImapResponse>? {
         val connection = synchronized(this) {
             this.connection ?: connectionManager.getConnection()
         }
 
         return try {
             connection.executeSimpleCommand(command)
-            true
         } catch (_: NegativeImapResponseException) {
             // The exception's message contains the command, and so the folder names.
             logger.warn(tag = TAG) { "Server refused ${command.substringBefore(' ')}" }
-            false
+            null
         } catch (ioe: IOException) {
             connection.close()
             close()

@@ -203,11 +203,12 @@ changes one at a time, so a list read before a change is not stored after it. A 
 even if the screen is closed.
 
 `ImapBackend` implements `RemoteFolderRenamer` only: IMAP accounts can rename ordinary folders without subfolders,
-and deleting folders is not there yet. The inbox, special folders and Gmail's own folders are refused. Subfolders and
-name clashes count even if they are hidden because the account shows only subscribed folders. An IMAP folder's server
-id is its path, so a rename changes the id; `CommandRenameFolder` sends `RENAME`, changes the id of the stored folder
-in place, so it keeps its mail and settings, and moves the subscription to the new name. `UnsettledRenames` keeps in
-the store what the server left open: a rename whose answer was lost is settled by the next folder list, and a renamed
-folder that could not be subscribed stays visible while each refresh tries to subscribe it again.
-A folder list refresh and a rename never overlap. Which folders can be renamed, and the server's path delimiter, are
-stored with each refresh. POP3 has no server folders, so its accounts list their folders but offer no changes.
+and deleting folders is not there yet. The inbox, special folders and Gmail's own folders are refused. Subfolders
+and name clashes count even if they are hidden because the account shows only subscribed folders. An IMAP folder's
+server id is its path, so a rename changes the id; `CommandRenameFolder` sends `RENAME`, changes the id of the
+stored folder in place, so it keeps its mail and settings, and moves the subscription, if there is one, to the new
+name. `UnsettledRenames` keeps in the store what the server left open: a rename whose answer was lost is settled by
+the next folder list, and a renamed folder that could not be subscribed stays visible while each refresh tries to
+subscribe it again. A folder list refresh and a rename never overlap. Which folders can be renamed, and the server's
+path delimiter, are stored with each refresh. POP3 has no server folders, so its accounts list their folders but
+offer no changes.

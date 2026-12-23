@@ -197,6 +197,10 @@ open class TestImapFolder(override val serverId: String) : ImapFolder {
         throw UnsupportedOperationException("not implemented")
     }
 
+    override fun isSubscribed(): Boolean {
+        throw UnsupportedOperationException("not implemented")
+    }
+
     override fun subscribe(): Boolean {
         throw UnsupportedOperationException("not implemented")
     }

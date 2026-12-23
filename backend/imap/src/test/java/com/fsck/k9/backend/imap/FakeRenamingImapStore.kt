@@ -19,6 +19,9 @@ internal class FakeRenamingImapStore : ImapStore {
     /** Called after the server renamed a folder, before the answer arrives. */
     var afterRename: () -> Unit = {}
 
+    /** Called before the server tells whether a folder is subscribed. */
+    var beforeReadingSubscription: () -> Unit = {}
+
     /** Return `false` to refuse. */
     var onSubscribe: () -> Boolean = { true }
 
@@ -67,6 +70,11 @@ internal class FakeRenamingImapStore : ImapStore {
                 afterRename()
             }
             return isRenamed
+        }
+
+        override fun isSubscribed(): Boolean {
+            beforeReadingSubscription()
+            return withPrefix(serverId) in subscriptions
         }
 
         override fun subscribe(): Boolean = onSubscribe().also { isAccepted ->

@@ -47,7 +47,7 @@ internal class CommandRenameFolder(
         folderServerId: String,
         newName: String,
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> {
-        val interruptedRename = unsettledRenames.startedRename
+        val interruptedRename = unsettledRenames.startedRename?.rename
         val folderList = unsettledRenames.settle(imapStore.getNormalizedFolderList())
         renameableFolders.update(folderList)
 
@@ -70,7 +70,7 @@ internal class CommandRenameFolder(
             !sendRename(rename) -> failed("The server refused to rename the folder")
 
             else -> {
-                unsettledRenames.completeInStore(rename)
+                unsettledRenames.completeStartedRename()
                 val newFolderList = folderList.withRenamed(rename)
                 renameableFolders.update(newFolderList)
                 unsettledRenames.moveSubscriptions(newFolderList)
@@ -81,9 +81,11 @@ internal class CommandRenameFolder(
 
     /** Returns `false` if the server refused. If it is unknown what the server did, a later folder list will tell. */
     private fun sendRename(rename: FolderRename): Boolean {
-        unsettledRenames.startedRename = rename
+        val folder = imapStore.getFolder(rename.oldServerId)
+        // Afterwards it can't be told any more, as some servers move the subscription and others don't.
+        unsettledRenames.startedRename = StartedRename(rename, wasSubscribed = folder.isSubscribed())
         val isRenamed = try {
-            imapStore.getFolder(rename.oldServerId).rename(imapStore.getFolder(rename.newServerId))
+            folder.rename(imapStore.getFolder(rename.newServerId))
         } catch (e: MessagingException) {
             if (!isRenamedOnServer(rename)) throw e
             true

@@ -114,6 +114,15 @@ interface ImapFolder {
     fun rename(newFolder: ImapFolder): Boolean
 
     /**
+     * Asks the IMAP server whether this folder is subscribed.
+     *
+     * @return `false` also when the server refuses to tell.
+     * @throws MessagingException when there is no answer, e.g. because of a connection error.
+     */
+    @Throws(MessagingException::class)
+    fun isSubscribed(): Boolean
+
+    /**
      * Subscribes to this folder on the IMAP server.
      *
      * @return `false` when the server refuses to.
