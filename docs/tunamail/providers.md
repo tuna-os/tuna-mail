@@ -26,6 +26,10 @@ Linking them makes every Tuna Mail build GPL-3.0-or-later as a whole (see NOTICE
   UUID, one AES-GCM file per account in the no-backup directory, the key generated in and never leaving the
   Android Keystore, the UUID bound in as associated data. Never in the account settings or a log. `replace`
   swaps an account's session for a new one and returns the old one.
+- **`:backend:tunafolders`** — `RemoteFolderTree`: mirrors a provider's folder tree into the store with
+  `Parent/Child` paths, and creates, renames and deletes folders. A backend supplies its SDK calls and maps its
+  folders to `RemoteFolderNode` (`RemoteFolderProvider`). If parents form a loop, a path stops before it would
+  name a folder twice.
 - **`:feature:tunamail:provider`** — `TunaMailProvider`, bound once per provider with a qualifier
   (`single<TunaMailProvider>(named("tuta"))`), and the provider-neutral work:
   - `TunaProviderAutoDiscovery` recognizes a provider's address domains, and otherwise looks up the domain's
@@ -176,12 +180,13 @@ domains whose MX record names `mail.protonmail.ch` or `mailsec.protonmail.ch`.
 ## Tests
 
 JVM tests run against fakes: `:backend:tunasession` (encryption, binding to the account, replacing a session),
-`:backend:tuta` (`FakeTutaApi`: folders and folder creation, sync, MIME, flags and the flag label, search in
+`:backend:tunafolders` (the folder mirror, paths, creating, renaming and deleting folders),
+`:backend:tuta` (`FakeTutaApi`: folder roles, sync, MIME, flags and the flag label, search in
 steps, moves, deletes, send, confidential send, drafts, push), `:feature:tunamail:provider` (discovery by
 domain and by MX record, setup routing, the account type choice, handoff, signing in again, cleanup) and
 `:feature:tunamail:tuta` (the sign-in state machine, for setup and for signing in again, cancelling pending
 sign-ins, the composer's confidential state, the password strength against Tuta's own scores).
-`:backend:proton` (`FakeProtonApi`: folders and folder creation, sync and event replay, MIME, flags, search in
+`:backend:proton` (`FakeProtonApi`: folders and labels, sync and event replay, MIME, flags, search in
 steps, moves, labels, deletes, send, drafts, the poll schedule, session handling) and `:feature:tunamail:proton`
 (the sign-in state machine, the CAPTCHA page's messages, the sign-in screen's view model). `:legacy:core`'s
 `OwnBackendAccountImportExportTest` covers exporting and importing an account with a backend of its own, and

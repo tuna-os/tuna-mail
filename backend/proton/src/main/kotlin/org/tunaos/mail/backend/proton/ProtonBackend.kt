@@ -23,6 +23,7 @@ import net.thunderbird.backend.api.search.SteppedSearch
 import net.thunderbird.components.core.outcome.Outcome
 import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.core.common.mail.Flag
+import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
 import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
 import net.thunderbird.legacy.logging.Log
 import org.tunaos.mail.backend.proton.ProtonApi.Companion.MAX_BATCH
@@ -68,7 +69,7 @@ class ProtonBackend(
 
     override fun refreshFolderList(): FolderPathDelimiter {
         folderList.refresh()
-        return FOLDER_PATH_DELIMITER
+        return FOLDER_DEFAULT_PATH_DELIMITER
     }
 
     override suspend fun create(
