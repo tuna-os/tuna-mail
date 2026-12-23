@@ -1,6 +1,8 @@
 package net.thunderbird.feature.account.settings
 
 import kotlinx.collections.immutable.ImmutableList
+import net.thunderbird.backend.api.folder.RemoteFolderDeleter
+import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.common.resources.StringsResourceManager
 import net.thunderbird.feature.account.settings.api.AccountSettingsNavigation
@@ -21,6 +23,7 @@ import net.thunderbird.feature.account.settings.impl.ui.fetchingMail.FetchingMai
 import net.thunderbird.feature.account.settings.impl.ui.fetchingMail.FetchingMailSettingsContract
 import net.thunderbird.feature.account.settings.impl.ui.fetchingMail.FetchingMailSettingsOptionsMapper
 import net.thunderbird.feature.account.settings.impl.ui.fetchingMail.FetchingMailSettingsViewModel
+import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementViewModel
 import net.thunderbird.feature.account.settings.impl.ui.general.GeneralSettingsBuilder
 import net.thunderbird.feature.account.settings.impl.ui.general.GeneralSettingsContract
 import net.thunderbird.feature.account.settings.impl.ui.general.GeneralSettingsValidator
@@ -38,6 +41,7 @@ import net.thunderbird.feature.account.settings.impl.ui.sendingMail.SendingMailS
 import net.thunderbird.feature.account.settings.impl.ui.syncAndNotifications.SyncAndNotificationSettingsBuilder
 import net.thunderbird.feature.account.settings.impl.ui.syncAndNotifications.SyncAndNotificationSettingsContract
 import net.thunderbird.feature.account.settings.impl.ui.syncAndNotifications.SyncAndNotificationSettingsViewModel
+import net.thunderbird.feature.mail.folder.api.data.repository.RemoteFolderQueryRepository
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -126,6 +130,15 @@ val featureAccountSettingsDiModule = module {
             updateGeneralSettings = get(),
             updateAvatarImage = get(),
             logger = get(),
+        )
+    }
+
+    viewModel { params ->
+        FolderManagementViewModel(
+            accountId = params.get(),
+            remoteFolderQueryRepository = get<RemoteFolderQueryRepository>(),
+            remoteFolderRenamerFactory = get<RemoteFolderRenamer.Factory>(),
+            remoteFolderDeleterFactory = get<RemoteFolderDeleter.Factory>(),
         )
     }
 

@@ -28,6 +28,7 @@ import org.koin.core.parameter.parametersOf
 internal fun GeneralSettingsScreen(
     accountId: AccountId,
     onBack: () -> Unit,
+    onManageFolders: () -> Unit,
     viewModel: GeneralSettingsContract.ViewModel = koinViewModel<GeneralSettingsViewModel> {
         parametersOf(accountId)
     },
@@ -50,13 +51,13 @@ internal fun GeneralSettingsScreen(
                 imagePicker.launch(arrayOf("image/jpeg", "image/png"))
             }
 
-            is Effect.OpenManageFolders -> {
-                AccountSettingsActivity.start(
-                    context = context,
-                    accountUuid = accountId.value.toString(),
-                    startScreenKey = AccountSettingsFragment.PREFERENCE_FOLDERS,
-                )
-            }
+            is Effect.OpenManageFolders -> AccountSettingsActivity.start(
+                context = context,
+                accountUuid = accountId.value.toString(),
+                startScreenKey = AccountSettingsFragment.PREFERENCE_FOLDERS,
+            )
+
+            is Effect.OpenFolderManagement -> onManageFolders()
 
             is Effect.CopyAccountId -> copyAccountId(context, effect.accountId)
         }

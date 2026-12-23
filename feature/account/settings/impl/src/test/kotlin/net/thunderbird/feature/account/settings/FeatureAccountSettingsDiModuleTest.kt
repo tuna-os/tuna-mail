@@ -1,11 +1,14 @@
 package net.thunderbird.feature.account.settings
 
 import kotlin.test.Test
+import net.thunderbird.backend.api.folder.RemoteFolderDeleter
+import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.core.common.resources.StringsResourceManager
 import net.thunderbird.feature.account.AccountCapabilities
 import net.thunderbird.feature.account.AccountId
 import net.thunderbird.feature.account.settings.impl.ui.general.GeneralSettingsContract
+import net.thunderbird.feature.mail.folder.api.data.repository.RemoteFolderQueryRepository
 import org.koin.core.annotation.KoinExperimentalAPI
 import org.koin.test.verify.verify
 
@@ -21,6 +24,9 @@ internal class FeatureAccountSettingsDiModuleTest {
                 GeneralSettingsContract.State::class,
                 Logger::class,
                 StringsResourceManager::class,
+                RemoteFolderDeleter.Factory::class,
+                RemoteFolderRenamer.Factory::class,
+                RemoteFolderQueryRepository::class,
             ),
         )
     }

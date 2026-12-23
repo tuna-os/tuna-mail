@@ -114,6 +114,9 @@ internal class GeneralSettingsBuilderTest {
             prop(Setting::id).isEqualTo(GeneralSettingId.FOLDER_VISIBILITY_AND_SORT)
         }
         assertThat(settings[4]).isInstanceOf<SettingValue.ActionText>().all {
+            prop(Setting::id).isEqualTo(GeneralSettingId.FOLDER_MANAGEMENT)
+        }
+        assertThat(settings[5]).isInstanceOf<SettingValue.ActionText>().all {
             prop(Setting::id).isEqualTo(GeneralSettingId.ACCOUNT_ID)
             prop(SettingValue.ActionText::value).isEqualTo(accountId.toString())
         }

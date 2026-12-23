@@ -24,6 +24,7 @@ internal class GeneralSettingsScreenKtTest : ComposeTest() {
             GeneralSettingsScreen(
                 accountId = accountId,
                 onBack = { onBackCounter++ },
+                onManageFolders = {},
                 viewModel = viewModel,
                 provider = FakeSettingViewProvider(),
                 builder = { _, _, _ -> emptySettings() },
@@ -48,6 +49,7 @@ internal class GeneralSettingsScreenKtTest : ComposeTest() {
             GeneralSettingsScreen(
                 accountId = accountId,
                 onBack = { onBackCounter++ },
+                onManageFolders = {},
                 viewModel = viewModel,
                 provider = FakeSettingViewProvider(),
                 builder = { _, _, _ -> emptySettings() },

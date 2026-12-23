@@ -112,7 +112,11 @@ fun FeatureLauncherNavHost(
 
         accountSettingsNavigation.registerRoutes(
             navGraphBuilder = this,
-            onBack = onBack,
+            onBack = {
+                if (!navController.popBackStack()) {
+                    onBack()
+                }
+            },
             onFinish = {
                 when (it) {
                     is AccountSettingsRoute.CompositionSettings -> {
@@ -124,6 +128,8 @@ fun FeatureLauncherNavHost(
                         accountManageIdentitiesLauncher.launch(activity, it.accountId)
                         activity.finish()
                     }
+
+                    is AccountSettingsRoute.FolderManagement -> navController.navigate(it)
 
                     else -> onBack()
                 }

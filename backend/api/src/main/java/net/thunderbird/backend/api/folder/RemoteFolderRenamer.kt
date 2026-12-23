@@ -1,11 +1,15 @@
 package net.thunderbird.backend.api.folder
 
 import net.thunderbird.components.core.outcome.Outcome
+import net.thunderbird.feature.account.AccountId
 
 /**
  * A backend that can rename a folder on its server. Backends opt in by implementing it, like [RemoteFolderCreator].
  */
 interface RemoteFolderRenamer {
+    /** False for a no-op implementation returned when the backend doesn't support renaming. */
+    val isSupported: Boolean get() = true
+
     /**
      * Renames the folder with the server id [folderServerId] to [newName], keeping it under its parent.
      * [newName] is a single name, not a path: it must not contain the path delimiter. The folders below it keep their
@@ -15,12 +19,19 @@ interface RemoteFolderRenamer {
         folderServerId: String,
         newName: String,
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error>
+
+    fun interface Factory {
+        suspend fun create(accountId: AccountId): RemoteFolderRenamer
+    }
 }
 
 /**
  * A backend that can delete a folder on its server. Backends opt in by implementing it, like [RemoteFolderCreator].
  */
 interface RemoteFolderDeleter {
+    /** False for a no-op implementation returned when the backend doesn't support deletion. */
+    val isSupported: Boolean get() = true
+
     /**
      * Deletes the folder with the server id [folderServerId], as the provider's own apps do (a provider may keep
      * the folder's mail, or move it to Trash). System folders cannot be deleted.
@@ -28,6 +39,10 @@ interface RemoteFolderDeleter {
     suspend fun delete(
         folderServerId: String,
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error>
+
+    fun interface Factory {
+        suspend fun create(accountId: AccountId): RemoteFolderDeleter
+    }
 }
 
 sealed interface RemoteFolderChangeOutcome {

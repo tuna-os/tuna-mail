@@ -24,6 +24,8 @@ dependencies {
     implementation(projects.core.featureflag)
     implementation(projects.core.android.account)
     implementation(projects.feature.mail.account.api)
+    implementation(projects.feature.mail.folder.api)
+    implementation(projects.backend.api)
     implementation(projects.core.file)
     implementation(projects.core.validation)
 
