@@ -205,16 +205,20 @@ class CommandRenameFolderTest {
     }
 
     @Test
-    fun `rename should not be sent if the connection is lost while reading the subscription`() {
+    fun `rename should not be sent if the server does not tell whether the folder is subscribed`() {
+        imapStore.isSubscribedFoldersOnly = true
         imapStore.addFolders("Old")
         val testSubject = createTestSubjectAfterRefresh()
-        imapStore.beforeReadingSubscription = { throw MessagingException("connection lost") }
+        val localFolder = backendStorage.getFolder("Old")
+        imapStore.beforeReadingSubscription = { throw MessagingException("refused or connection lost") }
 
         val outcome = testSubject.rename("Old", "New")
+        refreshFolderList()
 
-        assertThat(outcome).isEqualTo(Outcome.failure(Error.Failed("connection lost")))
+        assertThat(outcome).isEqualTo(Outcome.failure(Error.Failed("refused or connection lost")))
         assertThat(imapStore.renames).isEmpty()
         assertThat(backendStorage.getFolderServerIds()).containsExactlyInAnyOrder("INBOX", "Old")
+        assertThat(backendStorage.getFolder("Old")).isSameInstanceAs(localFolder)
     }
 
     @Test
@@ -256,6 +260,122 @@ class CommandRenameFolderTest {
 
         assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "New")
         assertThat(backendStorage.getFolder("New")).isSameInstanceAs(localFolder)
+    }
+
+    @Test
+    fun `refresh should unsubscribe an old name that could not be unsubscribed before`() {
+        for (onUnsubscribe in listOf({ false }, { throw MessagingException("connection lost") })) {
+            val imapStore = FakeRenamingImapStore().apply {
+                addFolders("Old")
+                this.onUnsubscribe = onUnsubscribe
+            }
+            val backendStorage = InMemoryBackendStorage(logger)
+            val refresh = { CommandRefreshFolderList(backendStorage, imapStore, logger).refreshFolderList() }
+            refresh()
+            val testSubject = CommandRenameFolder(backendStorage, imapStore, logger)
+
+            val outcome = testSubject.rename("Old", "New")
+            refresh()
+            val subscriptionsWhilePending = imapStore.subscriptions.toSet()
+            imapStore.onUnsubscribe = { true }
+            refresh()
+
+            assertThat(outcome).isEqualTo(DONE)
+            assertThat(subscriptionsWhilePending).containsExactlyInAnyOrder("INBOX", "Old", "New")
+            assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "New")
+        }
+    }
+
+    @Test
+    fun `old name should stay queued if the server also refuses to tell whether it is subscribed`() {
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        imapStore.onUnsubscribe = {
+            imapStore.beforeReadingSubscription = { throw MessagingException("refused") }
+            false
+        }
+        testSubject.rename("Old", "New")
+        imapStore.onUnsubscribe = { true }
+
+        refreshFolderList()
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "New")
+    }
+
+    @Test
+    fun `new command on the same storage should unsubscribe an old name left by an earlier one`() {
+        imapStore.addFolders("Old", "Other")
+        val earlierCommand = createTestSubjectAfterRefresh()
+        imapStore.onUnsubscribe = { false }
+        earlierCommand.rename("Old", "New")
+        imapStore.onUnsubscribe = { true }
+        val testSubject = CommandRenameFolder(backendStorage, imapStore, logger)
+
+        testSubject.rename("Other", "Another")
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "New", "Another")
+    }
+
+    @Test
+    fun `refresh should not subscribe the new name again while the old one can't be unsubscribed`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        imapStore.onUnsubscribe = { false }
+        testSubject.rename("Old", "New")
+        imapStore.subscriptions -= "New"
+
+        refreshFolderList()
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "Old")
+        assertThat(backendStorage.getFolderServerIds()).containsExactly("INBOX")
+    }
+
+    @Test
+    fun `refresh should leave the subscription of an old name that is in use again`() {
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        imapStore.onUnsubscribe = { false }
+        testSubject.rename("Old", "New")
+        imapStore.onUnsubscribe = { true }
+        imapStore.addFolders("Old")
+
+        refreshFolderList()
+        imapStore.serverFolders.removeAll { it.serverId == "Old" }
+        refreshFolderList()
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "Old", "New")
+    }
+
+    @Test
+    fun `refresh should not unsubscribe again if the server refuses because the old name is not subscribed`() {
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        var unsubscribeCount = 0
+        imapStore.onUnsubscribe = {
+            unsubscribeCount++
+            false
+        }
+        testSubject.rename("Old", "New")
+        imapStore.subscriptions -= "Old"
+
+        repeat(2) { refreshFolderList() }
+
+        // Once by the rename and once by the first refresh.
+        assertThat(unsubscribeCount).isEqualTo(2)
+    }
+
+    @Test
+    fun `refresh should unsubscribe the old name if the new folder was deleted before it was subscribed`() {
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        imapStore.onSubscribe = { false }
+        testSubject.rename("Old", "New")
+        imapStore.serverFolders.removeAll { it.serverId == "New" }
+
+        refreshFolderList()
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX")
     }
 
     @Test

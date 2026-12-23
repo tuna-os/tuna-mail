@@ -303,7 +303,8 @@ internal class RealImapFolder(
     override fun isSubscribed(): Boolean {
         val name = prefixedName
         val escapedName = ImapUtility.encodeString(folderNameCodec.encode(name))
-        val responses = executeFolderListCommand("LSUB \"\" $escapedName").orEmpty()
+        val responses = executeFolderListCommand("LSUB \"\" $escapedName")
+            ?: throw MessagingException("The server did not tell whether the folder is subscribed")
 
         // A name can contain wildcard characters, so there may be responses for other folders.
         return ListResponse.parseLsub(responses).any { it.name == name && !it.hasAttribute("\\NoSelect") }

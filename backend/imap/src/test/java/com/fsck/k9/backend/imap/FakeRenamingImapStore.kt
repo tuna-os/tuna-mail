@@ -25,6 +25,9 @@ internal class FakeRenamingImapStore : ImapStore {
     /** Return `false` to refuse. */
     var onSubscribe: () -> Boolean = { true }
 
+    /** Return `false` to refuse. */
+    var onUnsubscribe: () -> Boolean = { true }
+
     /** Called before the folder list is read. */
     var beforeReadingFolders: () -> Unit = {}
 
@@ -81,7 +84,7 @@ internal class FakeRenamingImapStore : ImapStore {
             if (isAccepted) subscriptions += withPrefix(serverId)
         }
 
-        override fun unsubscribe(): Boolean = subscriptions.remove(withPrefix(serverId))
+        override fun unsubscribe(): Boolean = onUnsubscribe() && subscriptions.remove(withPrefix(serverId))
     }
 
     fun renameOnServer(serverId: String, newServerId: String) {

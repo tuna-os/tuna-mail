@@ -11,6 +11,7 @@ private const val TAG = "UnsettledRenames"
 
 private const val EXTRA_STARTED_RENAME = "imapStartedFolderRename"
 private const val EXTRA_UNSUBSCRIBED_RENAMES = "imapUnsubscribedFolderRenames"
+private const val EXTRA_OLD_NAMES_TO_UNSUBSCRIBE = "imapOldFolderNamesToUnsubscribe"
 
 // Folders with control characters in their server id are never renamed, so these can't be part of an id.
 private const val RENAME_SEPARATOR = "\n"
@@ -26,7 +27,8 @@ internal data class StartedRename(val rename: FolderRename, val wasSubscribed: B
 /**
  * Renames the server may not have finished: those whose outcome is unknown because the answer got lost, and those
  * whose new name isn't subscribed yet although the old one was. A folder list refresh must not take such a folder for
- * a removed one, as that would discard the local folder. Kept in the store, so this also holds after a restart.
+ * a removed one, as that would discard the local folder. Old names that still have to be unsubscribed are kept
+ * separately, as they don't affect which folders are shown. All of this is in the store, so it survives a restart.
  */
 internal class UnsettledRenames(
     private val backendStorage: BackendStorage,
@@ -49,6 +51,13 @@ internal class UnsettledRenames(
     private var unsubscribedRenames: List<FolderRename>
         get() = readRenames(EXTRA_UNSUBSCRIBED_RENAMES)
         set(value) = writeRenames(EXTRA_UNSUBSCRIBED_RENAMES, value)
+
+    /** Server ids from before a rename whose subscription may still exist. */
+    private var oldNamesToUnsubscribe: List<String>
+        get() = backendStorage.getExtraString(EXTRA_OLD_NAMES_TO_UNSUBSCRIBE).orEmpty()
+            .split(RENAME_SEPARATOR)
+            .filter { it.isNotEmpty() }
+        set(value) = backendStorage.setExtraString(EXTRA_OLD_NAMES_TO_UNSUBSCRIBE, value.joinToString(RENAME_SEPARATOR))
 
     /**
      * Brings the store in line with what [folderList], just read from the server, tells about earlier renames.
@@ -95,19 +104,37 @@ internal class UnsettledRenames(
     /**
      * Subscribes to the new names and then unsubscribes from the old ones. The server doesn't do so by itself, and
      * without it the folder would disappear for accounts that show only subscribed folders. What fails is tried again
-     * with the next folder list.
+     * with the next folder list. The two are tried again independently, so that a new name which was subscribed once is
+     * never subscribed again only because the old one can't be unsubscribed.
      */
     fun moveSubscriptions(folderList: NormalizedFolderList) {
+        subscribeNewNames(folderList)
+        unsubscribeOldNames(folderList)
+    }
+
+    private fun subscribeNewNames(folderList: NormalizedFolderList) {
         val renames = unsubscribedRenames
         if (renames.isEmpty()) return
 
-        unsubscribedRenames = renames.filter { rename ->
+        val (remainingRenames, finishedRenames) = renames.partition { rename ->
             val isFolderPresent = folderList.findFolder(rename.newServerId) != null
-            val isSubscribed = isFolderPresent && isAccepted(rename.newServerId) { subscribe() }
-            if (isSubscribed && !folderList.contains(rename.oldServerId)) {
-                isAccepted(rename.oldServerId) { unsubscribe() }
-            }
-            isFolderPresent && !isSubscribed
+            isFolderPresent && !isAccepted(rename.newServerId) { subscribe() }
+        }
+        // In this order, so that no old name is forgotten if the app is stopped in between.
+        oldNamesToUnsubscribe = (oldNamesToUnsubscribe + finishedRenames.map { it.oldServerId }).distinct()
+        unsubscribedRenames = remainingRenames
+    }
+
+    /**
+     * Drops an old name without unsubscribing if it is in use again, as its subscription is then not ours to remove. A
+     * server may refuse to unsubscribe a name that isn't subscribed any more, so that counts as done, too.
+     */
+    private fun unsubscribeOldNames(folderList: NormalizedFolderList) {
+        val oldNames = oldNamesToUnsubscribe
+        if (oldNames.isEmpty()) return
+
+        oldNamesToUnsubscribe = oldNames.filterNot { oldServerId ->
+            folderList.contains(oldServerId) || isAccepted(oldServerId) { unsubscribe() || !isSubscribed() }
         }
     }
 

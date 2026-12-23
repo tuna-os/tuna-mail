@@ -378,14 +378,17 @@ class RealImapFolderTest {
     }
 
     @Test
-    fun `isSubscribed() refused by the server should return false`() {
+    fun `isSubscribed() refused by the server should throw MessagingException without the folder name`() {
         val testSubject = createFolder("Old")
         doThrow(NegativeImapResponseException::class)
             .whenever(imapConnection).executeSimpleCommand("""LSUB "" "Old"""")
 
-        val isSubscribed = testSubject.isSubscribed()
-
-        assertThat(isSubscribed).isFalse()
+        assertFailure {
+            testSubject.isSubscribed()
+        }.isInstanceOf<MessagingException>().all {
+            hasMessage("The server did not tell whether the folder is subscribed")
+            cause().isNull()
+        }
     }
 
     @Test
