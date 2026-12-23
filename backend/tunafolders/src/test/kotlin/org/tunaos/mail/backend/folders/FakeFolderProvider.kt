@@ -6,12 +6,15 @@ import net.thunderbird.core.common.exception.MessagingException
 internal class FakeFolderProvider(var folders: List<RemoteFolderNode>) : RemoteFolderProvider<RemoteFolderNode> {
     /** What the next changes fail with, if anything. */
     var failure: MessagingException? = null
+
+    /** Runs after the provider has read its folders, before the caller gets them. */
+    var onListed: suspend () -> Unit = {}
     val mirrored = mutableListOf<List<RemoteFolderNode>>()
     val failedChanges = mutableListOf<Pair<String, MessagingException>>()
 
     override val name = "Fake"
 
-    override suspend fun list(): List<RemoteFolderNode> = folders
+    override suspend fun list(): List<RemoteFolderNode> = folders.also { onListed() }
 
     override suspend fun create(name: String, parentId: String?) {
         failure?.let { throw it }

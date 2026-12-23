@@ -58,6 +58,7 @@ dependencies {
     implementation(projects.feature.mail.message.reader.api)
 
     implementation(projects.mail.protocols.imap)
+    implementation(projects.backend.api)
     implementation(projects.backend.imap)
 
     implementation(projects.feature.thundermail.api)

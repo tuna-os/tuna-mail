@@ -3,6 +3,8 @@ package org.tunaos.mail.backend.folders
 import com.fsck.k9.backend.api.BackendStorage
 import com.fsck.k9.backend.api.FolderInfo
 import com.fsck.k9.backend.api.updateFolders
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome
 import net.thunderbird.components.core.outcome.Outcome
@@ -13,13 +15,29 @@ import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
  * Mirrors a [provider]'s folder tree into the store, and creates, renames and deletes folders in it. A folder's
  * server id is the provider's folder id; its name is its path from the top (`Parent/Child`). After each change the
  * tree is read again and mirrored, so the store holds what the provider made of the change.
+ *
+ * Refreshes and changes run one at a time, each from its first request to the end of its mirroring. Otherwise a
+ * refresh could store a tree it read before a change once that change is done, and undo it in the store.
  */
 class RemoteFolderTree<F>(
     private val backendStorage: BackendStorage,
     private val provider: RemoteFolderProvider<F>,
 ) {
-    /** Makes the store's folders those in [folders], the provider's whole tree. */
-    fun mirror(folders: List<F>) {
+    private val treeMutex = Mutex()
+    private val changeableFolderIds = ChangeableFolderIds(backendStorage)
+
+    /**
+     * Whether [folderServerId] is changeable according to the provider's most recently mirrored tree, which the
+     * store remembers across restarts. Before the first mirror no folder is.
+     */
+    fun isChangeable(folderServerId: String): Boolean = folderServerId in changeableFolderIds
+
+    /** Reads the provider's tree and makes the store's folders those in it. */
+    suspend fun refresh() = treeMutex.withLock { readAndMirror() }
+
+    /** Call this with [treeMutex] held. */
+    private suspend fun readAndMirror() {
+        val folders = provider.list()
         val nodes = folders.map(provider::toNode)
         val nodesById = nodes.associateBy { it.id }
         val localIds = backendStorage.getFolderServerIds().toSet()
@@ -41,6 +59,7 @@ class RemoteFolderTree<F>(
             )
             deleteFolders((localIds - nodesById.keys).toList())
         }
+        changeableFolderIds.replace(nodes.filter { it.isChangeable }.mapTo(mutableSetOf()) { it.id })
         provider.onMirrored(folders)
     }
 
@@ -52,7 +71,7 @@ class RemoteFolderTree<F>(
         path: String,
         mustCreate: Boolean,
     ): Outcome<RemoteFolderCreationOutcome.Success, RemoteFolderCreationOutcome.Error> = try {
-        createOrFind(path, mustCreate)
+        treeMutex.withLock { createOrFind(path, mustCreate) }
     } catch (e: MessagingException) {
         provider.onChangeFailed("create", e)
         creationFailure(e.message ?: "${provider.name} refused the folder")
@@ -81,7 +100,7 @@ class RemoteFolderTree<F>(
 
             else -> {
                 provider.create(name, parentId)
-                mirror(provider.list())
+                readAndMirror()
                 Outcome.success(RemoteFolderCreationOutcome.Success.Created)
             }
         }
@@ -118,8 +137,20 @@ class RemoteFolderTree<F>(
         folderServerId: String,
         request: suspend () -> Unit,
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = try {
+        treeMutex.withLock { changeIfAllowed(folderServerId, request) }
+    } catch (e: MessagingException) {
+        provider.onChangeFailed(what, e)
+        Outcome.failure(
+            RemoteFolderChangeOutcome.Error.Failed(e.message ?: "${provider.name} refused to $what the folder"),
+        )
+    }
+
+    private suspend fun changeIfAllowed(
+        folderServerId: String,
+        request: suspend () -> Unit,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> {
         val node = provider.list().map(provider::toNode).firstOrNull { it.id == folderServerId }
-        when {
+        return when {
             node == null -> Outcome.failure(RemoteFolderChangeOutcome.Error.NotFound)
 
             !node.isChangeable ->
@@ -127,15 +158,10 @@ class RemoteFolderTree<F>(
 
             else -> {
                 request()
-                mirror(provider.list())
+                readAndMirror()
                 Outcome.success(RemoteFolderChangeOutcome.Success.Done)
             }
         }
-    } catch (e: MessagingException) {
-        provider.onChangeFailed(what, e)
-        Outcome.failure(
-            RemoteFolderChangeOutcome.Error.Failed(e.message ?: "${provider.name} refused to $what the folder"),
-        )
     }
 
     /**

@@ -8,6 +8,7 @@ import net.thunderbird.feature.account.settings.api.AccountSettingsNavigation
 import net.thunderbird.feature.account.settings.api.AccountSettingsRoute
 import net.thunderbird.feature.account.settings.impl.ui.fetchingMail.FetchingMailSettingsScreen
 import net.thunderbird.feature.account.settings.impl.ui.fetchingMail.advanced.AdvancedFetchingMailSettingsScreen
+import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementScreen
 import net.thunderbird.feature.account.settings.impl.ui.general.GeneralSettingsScreen
 import net.thunderbird.feature.account.settings.impl.ui.readingMail.ReadingMailSettingsScreen
 import net.thunderbird.feature.account.settings.impl.ui.search.SearchSettingsScreen
@@ -31,6 +32,21 @@ internal class DefaultAccountSettingsNavigation : AccountSettingsNavigation {
 
                 GeneralSettingsScreen(
                     accountId = accountId,
+                    onBack = onBack,
+                    onManageFolders = {
+                        onFinish(AccountSettingsRoute.FolderManagement(generalSettingsRoute.accountId))
+                    },
+                )
+            }
+        }
+
+        with(navGraphBuilder) {
+            deepLinkComposable<AccountSettingsRoute.FolderManagement>(
+                basePath = AccountSettingsRoute.FolderManagement.BASE_PATH,
+            ) { backStackEntry ->
+                val route = backStackEntry.toRoute<AccountSettingsRoute.FolderManagement>()
+                FolderManagementScreen(
+                    accountId = AccountIdFactory.of(route.accountId),
                     onBack = onBack,
                 )
             }

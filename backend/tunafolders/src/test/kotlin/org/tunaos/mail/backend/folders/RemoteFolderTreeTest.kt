@@ -6,8 +6,20 @@ import assertk.assertions.containsExactly
 import assertk.assertions.containsOnly
 import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isNull
+import com.fsck.k9.backend.api.BackendStorage
 import com.fsck.k9.mail.FolderType
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlin.test.Test
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome
@@ -21,8 +33,8 @@ class RemoteFolderTreeTest {
     private val testSubject = RemoteFolderTree(storage, provider)
 
     @Test
-    fun `mirror stores the folder tree with paths and types`() {
-        testSubject.mirror(FOLDERS)
+    fun `refresh stores the folder tree with paths and types`() = runTest {
+        testSubject.refresh()
 
         assertThat(storage.folders.mapValues { (_, folder) -> folder.name to folder.type }).isEqualTo(
             mapOf(
@@ -36,24 +48,151 @@ class RemoteFolderTreeTest {
     }
 
     @Test
-    fun `mirror renames changed folders and drops deleted ones`() {
-        testSubject.mirror(FOLDERS)
+    fun `changeability comes from provider nodes and unknown folders are not changeable`() = runTest {
+        testSubject.refresh()
 
-        testSubject.mirror(listOf(folder(WORK, "Office"), folder("new", "New", parentId = WORK)))
+        assertThat(testSubject.isChangeable(WORK)).isEqualTo(true)
+        assertThat(testSubject.isChangeable(INBOX)).isEqualTo(false)
+        assertThat(testSubject.isChangeable("unknown")).isEqualTo(false)
+    }
+
+    @Test
+    fun `changeability is remembered by a new tree on the same storage`() = runTest {
+        RemoteFolderTree(storage, provider).refresh()
+
+        assertThat(testSubject.isChangeable(WORK)).isEqualTo(true)
+        assertThat(testSubject.isChangeable(INBOX)).isEqualTo(false)
+    }
+
+    @Test
+    fun `no folder is changeable until the tree has been refreshed`() = runTest {
+        val beforeRefresh = testSubject.isChangeable(WORK)
+        RemoteFolderTree(storage, provider).refresh()
+        val afterRefresh = testSubject.isChangeable(WORK)
+
+        assertThat(beforeRefresh).isEqualTo(false)
+        assertThat(afterRefresh).isEqualTo(true)
+    }
+
+    @Test
+    fun `refreshes at the same time create each folder once`() {
+        val firstRefreshReadStore = CountDownLatch(1)
+        val secondRefreshReadStore = CountDownLatch(1)
+        val slowStorage = object : BackendStorage by storage {
+            override fun getFolderServerIds(): List<String> = storage.getFolderServerIds().also {
+                if (firstRefreshReadStore.count > 0) {
+                    firstRefreshReadStore.countDown()
+                    // Leaves the second refresh time to read the store too, which it must not do yet.
+                    secondRefreshReadStore.await(200, TimeUnit.MILLISECONDS)
+                } else {
+                    secondRefreshReadStore.countDown()
+                }
+            }
+        }
+        val testSubject = RemoteFolderTree(slowStorage, provider)
+        var failure: Throwable? = null
+        fun refresh() {
+            runCatching { runBlocking { testSubject.refresh() } }.onFailure { failure = it }
+        }
+
+        val firstRefresh = thread { refresh() }
+        firstRefreshReadStore.await()
+        refresh()
+        firstRefresh.join()
+
+        assertThat(failure).isNull()
+    }
+
+    @Test
+    fun `a refresh that read the tree before a rename does not bring the old name back`() = runTest {
+        val outcome = changeDuringRefresh { testSubject.rename(WORK, "Office") }
+
+        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
+        assertThat(storedPaths()).isEqualTo(
+            mapOf(INBOX to "Inbox", WORK to "Office", PROJECTS to "Office/Projects", TAG to "Tag"),
+        )
+    }
+
+    @Test
+    fun `a refresh that read the tree before a delete does not bring the folder back`() = runTest {
+        val outcome = changeDuringRefresh { testSubject.delete(WORK) }
+
+        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
+        assertThat(storage.folders.keys).containsOnly(INBOX, TAG)
+    }
+
+    @Test
+    fun `a refresh that read the tree before a create does not drop the new folder`() = runTest {
+        val outcome = changeDuringRefresh { testSubject.create("Clients", mustCreate = true) }
+
+        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderCreationOutcome.Success.Created))
+        assertThat(storage.folders.keys).containsOnly(INBOX, WORK, PROJECTS, TAG, "created")
+    }
+
+    /** Starts [change] while a refresh has read the provider's tree but not stored it yet, and finishes both. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun <T> TestScope.changeDuringRefresh(change: suspend () -> T): T {
+        testSubject.refresh()
+        val finishRefresh = CompletableDeferred<Unit>()
+        provider.onListed = {
+            provider.onListed = {}
+            finishRefresh.await()
+        }
+        val refresh = launch { testSubject.refresh() }
+        runCurrent()
+
+        val outcome = async { change() }
+        runCurrent()
+        finishRefresh.complete(Unit)
+        refresh.join()
+
+        return outcome.await()
+    }
+
+    @Test
+    fun `changeability read during a refresh does not outlive it`() {
+        storage.setExtraString("changeableFolderIds", "old")
+        val staleIdsRead = CountDownLatch(1)
+        val refreshed = CountDownLatch(1)
+        val slowStorage = object : BackendStorage by storage {
+            override fun getExtraString(name: String): String? = storage.getExtraString(name).also {
+                staleIdsRead.countDown()
+                // Leaves the refresh time to store the new ids, which it must not do yet.
+                refreshed.await(200, TimeUnit.MILLISECONDS)
+            }
+        }
+        val testSubject = RemoteFolderTree(slowStorage, provider)
+
+        val reader = thread { testSubject.isChangeable(WORK) }
+        staleIdsRead.await()
+        runBlocking { testSubject.refresh() }
+        refreshed.countDown()
+        reader.join()
+
+        assertThat(testSubject.isChangeable(WORK)).isEqualTo(true)
+        assertThat(testSubject.isChangeable("old")).isEqualTo(false)
+    }
+
+    @Test
+    fun `refresh renames changed folders and drops deleted ones`() = runTest {
+        testSubject.refresh()
+
+        provider.folders = listOf(folder(WORK, "Office"), folder("new", "New", parentId = WORK))
+        testSubject.refresh()
 
         assertThat(storedPaths()).isEqualTo(mapOf(WORK to "Office", "new" to "Office/New"))
     }
 
     @Test
-    fun `a parent loop ends before a folder is named twice`() {
-        testSubject.mirror(
-            listOf(
-                folder("a", "A", parentId = "b"),
-                folder("b", "B", parentId = "a"),
-                folder("self", "Self", parentId = "self"),
-                folder("below", "Below", parentId = "a"),
-            ),
+    fun `a parent loop ends before a folder is named twice`() = runTest {
+        provider.folders = listOf(
+            folder("a", "A", parentId = "b"),
+            folder("b", "B", parentId = "a"),
+            folder("self", "Self", parentId = "self"),
+            folder("below", "Below", parentId = "a"),
         )
+
+        testSubject.refresh()
 
         assertThat(storedPaths()).isEqualTo(
             mapOf("a" to "B/A", "b" to "A/B", "self" to "Self", "below" to "B/A/Below"),
@@ -61,8 +200,10 @@ class RemoteFolderTreeTest {
     }
 
     @Test
-    fun `a folder whose parent is not in the tree is at the top`() {
-        testSubject.mirror(listOf(folder("orphan", "Orphan", parentId = "gone")))
+    fun `a folder whose parent is not in the tree is at the top`() = runTest {
+        provider.folders = listOf(folder("orphan", "Orphan", parentId = "gone"))
+
+        testSubject.refresh()
 
         assertThat(storedPaths()).isEqualTo(mapOf("orphan" to "Orphan"))
     }
@@ -122,7 +263,7 @@ class RemoteFolderTreeTest {
 
     @Test
     fun `rename changes the folder name and the paths below it, keeping ids`() = runTest {
-        testSubject.mirror(FOLDERS)
+        testSubject.refresh()
 
         val outcome = testSubject.rename(WORK, "Office")
 
@@ -148,7 +289,7 @@ class RemoteFolderTreeTest {
 
     @Test
     fun `rename and delete report the provider refusing`() = runTest {
-        testSubject.mirror(FOLDERS)
+        testSubject.refresh()
         val refusal = MessagingException("refused")
         provider.failure = refusal
 
@@ -163,7 +304,7 @@ class RemoteFolderTreeTest {
 
     @Test
     fun `delete removes the folder and the folders below it from the store`() = runTest {
-        testSubject.mirror(FOLDERS)
+        testSubject.refresh()
 
         val outcome = testSubject.delete(WORK)
 

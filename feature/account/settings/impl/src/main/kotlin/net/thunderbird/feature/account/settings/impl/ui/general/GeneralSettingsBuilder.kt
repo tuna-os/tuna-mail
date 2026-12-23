@@ -83,6 +83,7 @@ internal class GeneralSettingsBuilder(
         settings += color(color = state.color.value ?: 0)
 
         settings += manageFolderVisibilityAndSort(onEvent)
+        settings += manageFolders(onEvent)
         settings += accountId(accountId, onEvent)
 
         return settings.toImmutableList()
@@ -261,7 +262,7 @@ internal class GeneralSettingsBuilder(
     private fun manageFolderVisibilityAndSort(onEvent: (Event) -> Unit): Setting =
         SettingValue.ActionText(
             id = GeneralSettingId.FOLDER_VISIBILITY_AND_SORT,
-            title = { resources.stringResource(R.string.account_settings_manage_folders) },
+            title = { resources.stringResource(R.string.account_settings_folder_visibility_and_sort) },
             description = { null },
             icon = { null },
             value = resources.stringResource(
@@ -270,6 +271,16 @@ internal class GeneralSettingsBuilder(
             onClick = {
                 onEvent(Event.OnManageFoldersSelected)
             },
+        )
+
+    private fun manageFolders(onEvent: (Event) -> Unit): Setting =
+        SettingValue.ActionText(
+            id = GeneralSettingId.FOLDER_MANAGEMENT,
+            title = { resources.stringResource(R.string.account_settings_manage_folders) },
+            description = { null },
+            icon = { null },
+            value = resources.stringResource(R.string.account_settings_folder_management_description),
+            onClick = { onEvent(Event.OnFolderManagementSelected) },
         )
 
     private fun accountId(accountId: AccountId, onEvent: (Event) -> Unit): Setting =

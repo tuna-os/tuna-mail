@@ -2,20 +2,34 @@ package com.fsck.k9.controller
 
 import assertk.all
 import assertk.assertThat
+import assertk.assertions.containsExactly
+import assertk.assertions.hasMessage
+import assertk.assertions.hasSize
+import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
+import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotNull
+import assertk.assertions.isNull
+import assertk.assertions.isTrue
 import assertk.assertions.prop
 import assertk.assertions.single
 import com.fsck.k9.FakeLegacyAccount
 import com.fsck.k9.K9RobolectricTest
 import com.fsck.k9.backend.BackendManager
 import com.fsck.k9.backend.api.Backend
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import net.thunderbird.backend.api.BackendFactory
 import net.thunderbird.components.core.logging.testing.TestLogger
 import net.thunderbird.core.android.account.LegacyAccount
 import net.thunderbird.core.android.account.fake.FakeLegacyAccountManager
+import net.thunderbird.core.common.exception.MessagingException
 import net.thunderbird.core.common.mail.Protocols
 import net.thunderbird.core.featureflag.FeatureFlagResult
 import net.thunderbird.feature.account.AccountId
+import net.thunderbird.feature.account.AccountIdFactory
 import net.thunderbird.feature.mail.folder.FolderIdFactory
 import net.thunderbird.feature.notification.testing.fake.FakeNotificationManager
 import net.thunderbird.legacy.core.StubLocalDeleteOperationDecider
@@ -92,7 +106,78 @@ class MessagingControllerRefreshFolderListTest : K9RobolectricTest() {
         }
     }
 
+    @Test
+    fun `refreshFolderList should wait for a refresh that is already running`() {
+        // Arrange
+        val events = CopyOnWriteArrayList<String>()
+        val firstRefreshStarted = CountDownLatch(1)
+        val finishFirstRefresh = CountDownLatch(1)
+        val allFinished = CountDownLatch(2)
+        onRefreshFolderList = {
+            events += "start"
+            if (firstRefreshStarted.count > 0) {
+                firstRefreshStarted.countDown()
+                finishFirstRefresh.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            }
+            events += "end"
+            null
+        }
+
+        // Act
+        testSubject.refreshFolderList(account.id) { allFinished.countDown() }
+        firstRefreshStarted.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        testSubject.refreshFolderList(account.id) { allFinished.countDown() }
+        // Leaves the second refresh time to start, which it must not do yet.
+        Thread.sleep(OVERLAP_WINDOW_MILLIS)
+        finishFirstRefresh.countDown()
+        val isFinished = allFinished.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+
+        // Assert
+        assertThat(isFinished).isTrue()
+        assertThat(events).containsExactly("start", "end", "start", "end")
+    }
+
+    @Test
+    fun `refreshFolderList should report success`() {
+        // Act
+        val failure = refreshFolderListAndWait(account.id)
+
+        // Assert
+        assertThat(failure).isNull()
+        assertThat(accountManager.savedAccounts).hasSize(1)
+    }
+
+    @Test
+    fun `refreshFolderList should report a failed server request`() {
+        // Arrange
+        onRefreshFolderList = { throw MessagingException("offline") }
+
+        // Act
+        val failure = refreshFolderListAndWait(account.id)
+
+        // Assert
+        assertThat(failure).isNotNull().isInstanceOf<MessagingException>().hasMessage("offline")
+        assertThat(accountManager.savedAccounts).isEmpty()
+    }
+
+    @Test
+    fun `refreshFolderList should report a missing account`() {
+        // Act
+        val failure = refreshFolderListAndWait(AccountIdFactory.create())
+
+        // Assert
+        assertThat(failure).isNotNull().isInstanceOf<IllegalStateException>()
+    }
+
+    private fun refreshFolderListAndWait(accountId: AccountId): Exception? {
+        val result = CompletableFuture<Exception?>()
+        testSubject.refreshFolderList(accountId) { failure -> result.complete(failure) }
+        return result.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+    }
+
     private companion object {
+        const val TIMEOUT_SECONDS = 10L
+        const val OVERLAP_WINDOW_MILLIS = 200L
         val OUTBOX_FOLDER_ID = FolderIdFactory.create()
         val INBOX_FOLDER_ID = FolderIdFactory.create()
         val TRASH_FOLDER_ID = FolderIdFactory.create()

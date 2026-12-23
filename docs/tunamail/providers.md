@@ -122,8 +122,6 @@ custom domains whose MX record names `mail.tutanota.de`.
   a cursor to resume from. The message list shows what was found, counts messages searched so far in the footer,
   and lets the user tap to search further. Unread state narrows the scan on the server; the other flags are
   checked on the results.
-- **Limits** — renaming and deleting folders is in the SDK but the app has no screen for it, for any account
-  type.
 
 ## Proton
 
@@ -174,8 +172,6 @@ domains whose MX record names `mail.protonmail.ch` or `mailsec.protonmail.ch`.
   the account's remote search limit (default 25), and returns a cursor to resume from. Read and starred state
   narrow the search on the server. The footer notes that message text cannot be searched on the server and
   lets the user tap to search further.
-- **Limits** — renaming and deleting folders is in the SDK but the app has no screen for it, for any account
-  type.
 
 ## Tests
 
@@ -197,5 +193,12 @@ steps, moves, labels, deletes, send, drafts, the poll schedule, session handling
 `TutaBackend` and `ProtonBackend` also implement `RemoteFolderRenamer` and `RemoteFolderDeleter`
 (`backend/api`), which rename or delete a folder by server id through the SDKs' public `renameFolder` and
 `deleteFolder`, then mirror the folder tree. Subfolders keep their ids and take the new path. System folders
-are refused, and a rename takes a single name, not a path. No screen calls them yet; the folder-management UI is
-a separate change.
+are refused, and a rename takes a single name, not a path.
+
+The folder management screen (account settings, "Manage folders") calls them. It offers Rename and Delete only on
+folders the backend says can be changed, as of the last mirrored tree. Its Refresh, and a first load that finds no
+changeable folder, read the folder list from the server through `RemoteFolderListRefresher`, as a command in
+`MessagingController`'s queue, so never while a sync refreshes the list too. `RemoteFolderTree` runs refreshes and
+changes one at a time, so a list read before a change is not stored after it. A change that has started finishes
+even if the screen is closed. Account types whose backend implements neither interface (IMAP,
+POP3) list their folders but offer no changes.

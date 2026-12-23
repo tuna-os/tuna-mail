@@ -74,10 +74,14 @@ class TutaBackend(
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         withContext(Dispatchers.IO) { folders.rename(folderServerId, newName) }
 
+    override fun canRename(folderServerId: String): Boolean = folders.isChangeable(folderServerId)
+
     override suspend fun delete(
         folderServerId: String,
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         withContext(Dispatchers.IO) { folders.delete(folderServerId) }
+
+    override fun canDelete(folderServerId: String): Boolean = folders.isChangeable(folderServerId)
 
     override fun sync(folderServerId: String, syncConfig: SyncConfig, listener: SyncListener) {
         tutaSync.sync(folderServerId, syncConfig, listener)

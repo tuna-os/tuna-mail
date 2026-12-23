@@ -23,6 +23,7 @@ internal fun SettingTopBar(
         TopAppBarWithBackButton(
             title = title,
             onBackClick = onBack,
+            actions = actions,
         )
     }
 }

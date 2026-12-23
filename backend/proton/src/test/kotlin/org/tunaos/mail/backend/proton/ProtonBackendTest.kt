@@ -89,6 +89,23 @@ class ProtonBackendTest {
     }
 
     @Test
+    fun `system folders with regular type are not reported as changeable`() {
+        api.folders = FakeProtonApi.SYSTEM_FOLDERS + ProtonFolder(
+            id = "work",
+            label = "Work",
+            kind = ProtonFolderKind.FOLDER,
+        )
+        backend.refreshFolderList()
+
+        assertThat(backend.canRename("10")).isFalse()
+        assertThat(backend.canDelete("10")).isFalse()
+        assertThat(backend.canRename("5")).isFalse()
+        assertThat(backend.canDelete("5")).isFalse()
+        assertThat(backend.canRename("work")).isTrue()
+        assertThat(backend.canDelete("work")).isTrue()
+    }
+
+    @Test
     fun `labels are recorded with each mirrored list`() = runTest {
         api.folders = FakeProtonApi.SYSTEM_FOLDERS + listOf(
             ProtonFolder(id = "work", label = "Work", kind = ProtonFolderKind.FOLDER),

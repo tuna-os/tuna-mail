@@ -37,12 +37,13 @@ internal class ProtonFolderList(
     private val backendStorage: BackendStorage,
     private val api: ProtonApi,
 ) {
-    private val provider = Provider()
-    private val tree = RemoteFolderTree(backendStorage, provider)
+    private val tree = RemoteFolderTree(backendStorage, Provider())
 
     fun refresh() {
-        tree.mirror(protonCall { provider.list() })
+        protonCall { tree.refresh() }
     }
+
+    fun isChangeable(folderServerId: String): Boolean = tree.isChangeable(folderServerId)
 
     /**
      * Creates a user folder at [path] (`Parent/Child`; the parent must be a user folder). A folder or label already
