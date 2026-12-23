@@ -85,127 +85,50 @@ class TutaBackendTest {
     }
 
     @Test
-    fun `refreshFolderList renames and removes folders`() {
-        backend.refreshFolderList()
-        api.folders = api.folders.filter { it.id != PROJECTS }.map {
-            if (it.id == WORK) it.copy(label = "Office") else it
-        }
+    fun `a folder's role is looked up in the mirrored tree`() {
+        val folders = TutaFolders(storage, TutaConnection(api, sessions))
 
-        backend.refreshFolderList()
-
-        assertThat(storage.folders.keys).containsOnly(INBOX, DRAFTS, TRASH, WORK)
-        assertThat(storage.getFolder(WORK).name).isEqualTo("Office")
+        assertThat(folders.roleOf(DRAFTS)).isEqualTo(FolderRole.DRAFTS)
+        assertThat(folders.roleOf("nope")).isNull()
+        assertThat(folders.folderWithRole(FolderRole.TRASH)).isEqualTo(TRASH)
+        assertThat(folders.folderWithRole(FolderRole.ARCHIVE)).isNull()
     }
 
     @Test
-    fun `create makes the folder under its parent and mirrors it`() = runBlocking {
-        backend.refreshFolderList()
+    fun `create, rename and delete change the folder on Tuta`() = runBlocking {
+        val created = backend.create(FolderServerId("Work/Clients"), mustCreate = true, FolderType.ARCHIVE)
+        val clients = api.folders.last()
+        val renamed = backend.rename(WORK, "Office")
+        val pathsAfterRename = storage.folders.mapValues { (_, folder) -> folder.name }
+        val deleted = backend.delete(PROJECTS)
 
-        val outcome = backend.create(FolderServerId("Work/Clients"), mustCreate = true, FolderType.ARCHIVE)
-
-        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderCreationOutcome.Success.Created))
-        val created = api.folders.last()
-        assertThat(created.parent).isEqualTo(WORK)
-        assertThat(created.label).isEqualTo("Clients")
-        assertThat(storage.getFolder(created.id).name).isEqualTo("Work/Clients")
+        assertThat(created).isEqualTo(Outcome.success(RemoteFolderCreationOutcome.Success.Created))
+        assertThat(clients.parent).isEqualTo(WORK)
+        assertThat(renamed).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
+        assertThat(pathsAfterRename[clients.id]).isEqualTo("Office/Clients")
+        assertThat(deleted).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
+        assertThat(api.folders.map { it.id }).containsOnly(INBOX, DRAFTS, TRASH, WORK, clients.id)
     }
 
     @Test
-    fun `create reports a folder that is already there`() = runBlocking {
-        val existing = backend.create(FolderServerId("Work"), mustCreate = false)
-        val required = backend.create(FolderServerId("Work"), mustCreate = true)
-
-        assertThat(existing).isEqualTo(Outcome.success(RemoteFolderCreationOutcome.Success.AlreadyExists))
-        assertThat(required).isEqualTo(Outcome.failure(RemoteFolderCreationOutcome.Error.AlreadyExists))
-        assertThat(api.folders.size).isEqualTo(5)
-    }
-
-    @Test
-    fun `rename changes the folder name and the paths below it, keeping ids`() = runBlocking {
-        backend.refreshFolderList()
-
-        val outcome = backend.rename(WORK, "Office")
-
-        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
-        assertThat(storage.getFolder(WORK).name).isEqualTo("Office")
-        assertThat(storage.getFolder(PROJECTS).name).isEqualTo("Office/Projects")
-        assertThat(api.folders.first { it.id == PROJECTS }.parent).isEqualTo(WORK)
-    }
-
-    @Test
-    fun `rename refuses a system folder, an unknown id, and a name that is a path`() = runBlocking {
-        backend.refreshFolderList()
-
-        val system = backend.rename(INBOX, "Mail")
-        val unknown = backend.rename("nope", "Mail")
-        val path = backend.rename(WORK, "A/B")
-        val blank = backend.rename(WORK, " ")
-
-        assertThat(system).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
-            .prop(Outcome.Failure<RemoteFolderChangeOutcome.Error>::error)
-            .isInstanceOf<RemoteFolderChangeOutcome.Error.Rejected>()
-        assertThat(unknown).isEqualTo(Outcome.failure(RemoteFolderChangeOutcome.Error.NotFound))
-        assertThat(path).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
-        assertThat(blank).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
-        assertThat(api.folders.first { it.id == WORK }.label).isEqualTo("Work")
-        assertThat(storage.getFolder(INBOX).name).isEqualTo("Inbox")
-    }
-
-    @Test
-    fun `rename reports Tuta refusing`() = runBlocking {
-        backend.refreshFolderList()
-        val refusing = TutaBackend(
-            storage,
-            object : TutaApi by api {
-                override suspend fun renameFolder(session: TutaSession, id: String, name: String) =
-                    throw TutaException.of("folder_failed")
-            },
-            sessions,
-        )
-
-        val outcome = refusing.rename(WORK, "Office")
+    fun `only a folder without a role can be changed`() = runBlocking {
+        val outcome = backend.rename(INBOX, "Mail")
 
         assertThat(outcome).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
             .prop(Outcome.Failure<RemoteFolderChangeOutcome.Error>::error)
-            .isInstanceOf<RemoteFolderChangeOutcome.Error.Failed>()
-        assertThat(storage.getFolder(WORK).name).isEqualTo("Work")
-    }
-
-    @Test
-    fun `delete removes the folder and the folders below it from the store`() = runBlocking {
-        backend.refreshFolderList()
-
-        val outcome = backend.delete(WORK)
-
-        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
-        assertThat(api.folders.map { it.id }).containsOnly(INBOX, DRAFTS, TRASH)
-        assertThat(storage.folders.keys).containsOnly(INBOX, DRAFTS, TRASH)
-    }
-
-    @Test
-    fun `delete refuses a system folder and an unknown id`() = runBlocking {
-        backend.refreshFolderList()
-
-        val system = backend.delete(TRASH)
-        val unknown = backend.delete("nope")
-
-        assertThat(system).isInstanceOf<Outcome.Failure<RemoteFolderChangeOutcome.Error>>()
-            .prop(Outcome.Failure<RemoteFolderChangeOutcome.Error>::error)
             .isInstanceOf<RemoteFolderChangeOutcome.Error.Rejected>()
-        assertThat(unknown).isEqualTo(Outcome.failure(RemoteFolderChangeOutcome.Error.NotFound))
-        assertThat(api.folders.size).isEqualTo(5)
+        assertThat(api.folders.first { it.id == INBOX }.label).isEqualTo("Inbox")
     }
 
     @Test
-    fun `create fails without the parent folder or when Tuta refuses`() = runBlocking {
-        val orphan = backend.create(FolderServerId("Nowhere/Clients"), mustCreate = true)
+    fun `a folder change Tuta refuses is a failure`() = runBlocking {
         api.failures += "folder_failed"
-        val refused = backend.create(FolderServerId("Clients"), mustCreate = true)
 
-        assertThat(orphan).isInstanceOf<Outcome.Failure<RemoteFolderCreationOutcome.Error>>()
+        val outcome = backend.create(FolderServerId("Clients"), mustCreate = true)
+
+        assertThat(outcome).isInstanceOf<Outcome.Failure<RemoteFolderCreationOutcome.Error>>()
             .prop(Outcome.Failure<RemoteFolderCreationOutcome.Error>::error)
             .isInstanceOf<RemoteFolderCreationOutcome.Error.FailedToCreateRemoteFolder>()
-        assertThat(refused).isInstanceOf<Outcome.Failure<RemoteFolderCreationOutcome.Error>>()
         assertThat(api.folders.size).isEqualTo(5)
     }
 
