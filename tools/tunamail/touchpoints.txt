@@ -162,3 +162,6 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 
 # Runs the CI rerun classifier's tests (scripts/ci/rerun, ci-rerun.yml) with the other Python script tests.
 scripts/test_python_scripts.sh
+
+# Longer retries when Maven Central rate-limits the runners (HTTP 429), seen on the pull request for #55.
+.github/ci-gradle.properties
