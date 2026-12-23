@@ -6,7 +6,7 @@ import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.components.core.outcome.Outcome
 
 internal object NoOpRemoteFolderRenamer : RemoteFolderRenamer {
-    override val isSupported: Boolean = false
+    override val isRenameSupported: Boolean = false
 
     override suspend fun rename(
         folderServerId: String,
@@ -16,7 +16,7 @@ internal object NoOpRemoteFolderRenamer : RemoteFolderRenamer {
 }
 
 internal object NoOpRemoteFolderDeleter : RemoteFolderDeleter {
-    override val isSupported: Boolean = false
+    override val isDeleteSupported: Boolean = false
 
     override suspend fun delete(
         folderServerId: String,

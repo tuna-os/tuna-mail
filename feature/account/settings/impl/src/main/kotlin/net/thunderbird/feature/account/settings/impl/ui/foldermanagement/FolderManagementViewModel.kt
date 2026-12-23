@@ -29,11 +29,11 @@ internal class FolderManagementViewModel(
     init {
         viewModelScope.launch {
             remoteFolderRenamer = remoteFolderRenamerFactory.create(accountId)
-            updateState { state -> state.copy(canRename = remoteFolderRenamer?.isSupported == true) }
+            updateState { state -> state.copy(canRename = remoteFolderRenamer?.isRenameSupported == true) }
         }
         viewModelScope.launch {
             remoteFolderDeleter = remoteFolderDeleterFactory.create(accountId)
-            updateState { state -> state.copy(canDelete = remoteFolderDeleter?.isSupported == true) }
+            updateState { state -> state.copy(canDelete = remoteFolderDeleter?.isDeleteSupported == true) }
         }
         viewModelScope.launch {
             loadFolders()
@@ -51,7 +51,7 @@ internal class FolderManagementViewModel(
 
     private fun renameFolder(folder: RemoteFolder, newName: String) {
         val renamer = remoteFolderRenamer
-        if (renamer?.isSupported != true) {
+        if (renamer?.isRenameSupported != true) {
             updateState { state -> state.copy(message = Message.OperationUnavailable) }
             return
         }
@@ -77,7 +77,7 @@ internal class FolderManagementViewModel(
 
     private fun deleteFolder(folder: RemoteFolder) {
         val deleter = remoteFolderDeleter
-        if (deleter?.isSupported != true) {
+        if (deleter?.isDeleteSupported != true) {
             updateState { state -> state.copy(message = Message.OperationUnavailable) }
             return
         }

@@ -144,8 +144,8 @@ class FolderManagementViewModelTest {
     @Test
     fun `unsupported account should hide rename and delete actions`() = runMviTest {
         val testSubject = createTestSubject(
-            renamer = FakeRemoteFolderRenamer(isSupported = false),
-            deleter = FakeRemoteFolderDeleter(isSupported = false),
+            renamer = FakeRemoteFolderRenamer(isRenameSupported = false),
+            deleter = FakeRemoteFolderDeleter(isDeleteSupported = false),
         )
 
         advanceUntilIdle()
@@ -191,7 +191,7 @@ private class FakeRemoteFolderQueryRepository(
 }
 
 private class FakeRemoteFolderRenamer(
-    override val isSupported: Boolean = true,
+    override val isRenameSupported: Boolean = true,
     private val result: Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         Outcome.success(RemoteFolderChangeOutcome.Success.Done),
 ) : RemoteFolderRenamer {
@@ -209,7 +209,7 @@ private class FakeRemoteFolderRenamer(
 }
 
 private class FakeRemoteFolderDeleter(
-    override val isSupported: Boolean = true,
+    override val isDeleteSupported: Boolean = true,
     private val result: Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> =
         Outcome.success(RemoteFolderChangeOutcome.Success.Done),
 ) : RemoteFolderDeleter {

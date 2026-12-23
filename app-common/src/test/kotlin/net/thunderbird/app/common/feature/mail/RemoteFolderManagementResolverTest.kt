@@ -3,6 +3,7 @@ package net.thunderbird.app.common.feature.mail
 import assertk.assertThat
 import assertk.assertions.isFalse
 import assertk.assertions.isSameInstanceAs
+import assertk.assertions.isTrue
 import kotlin.test.Test
 import kotlinx.coroutines.test.runTest
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
@@ -33,6 +34,24 @@ class RemoteFolderManagementResolverTest {
     }
 
     @Test
+    fun `one backend can provide both capabilities`() = runTest {
+        val account = accountOfType("native")
+        val backend = object : RemoteFolderRenamer, RemoteFolderDeleter {
+            override suspend fun rename(folderServerId: String, newName: String) =
+                Outcome.success(RemoteFolderChangeOutcome.Success.Done)
+
+            override suspend fun delete(folderServerId: String) =
+                Outcome.success(RemoteFolderChangeOutcome.Success.Done)
+        }
+
+        val renamer = RemoteFolderRenamerResolver(accountManager) { backend }.create(account.id)
+        val deleter = RemoteFolderDeleterResolver(accountManager) { backend }.create(account.id)
+
+        assertThat(renamer.isRenameSupported).isTrue()
+        assertThat(deleter.isDeleteSupported).isTrue()
+    }
+
+    @Test
     fun `resolvers return no-op capabilities when backend lacks support`() = runTest {
         val account = accountOfType("native")
         val renamerResolver = RemoteFolderRenamerResolver(accountManager) { null }
@@ -42,9 +61,9 @@ class RemoteFolderManagementResolverTest {
         val deleter = deleterResolver.create(account.id)
 
         assertThat(renamer).isSameInstanceAs(NoOpRemoteFolderRenamer)
-        assertThat(renamer.isSupported).isFalse()
+        assertThat(renamer.isRenameSupported).isFalse()
         assertThat(deleter).isSameInstanceAs(NoOpRemoteFolderDeleter)
-        assertThat(deleter.isSupported).isFalse()
+        assertThat(deleter.isDeleteSupported).isFalse()
     }
 
     private fun accountOfType(type: String) = FakeData.legacyAccount.copy(

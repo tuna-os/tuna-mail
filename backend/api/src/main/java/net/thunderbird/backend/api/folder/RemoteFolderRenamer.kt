@@ -8,7 +8,7 @@ import net.thunderbird.feature.account.AccountId
  */
 interface RemoteFolderRenamer {
     /** False for a no-op implementation returned when the backend doesn't support renaming. */
-    val isSupported: Boolean get() = true
+    val isRenameSupported: Boolean get() = true
 
     /**
      * Renames the folder with the server id [folderServerId] to [newName], keeping it under its parent.
@@ -30,7 +30,7 @@ interface RemoteFolderRenamer {
  */
 interface RemoteFolderDeleter {
     /** False for a no-op implementation returned when the backend doesn't support deletion. */
-    val isSupported: Boolean get() = true
+    val isDeleteSupported: Boolean get() = true
 
     /**
      * Deletes the folder with the server id [folderServerId], as the provider's own apps do (a provider may keep

@@ -39,6 +39,24 @@ legacy/ui/legacy/src/main/java/com/fsck/k9/activity/MessageCompose.java
 #   for any server type it has no factory for, instead of always giving up.
 app-common/src/main/kotlin/net/thunderbird/app/common/feature/mail/RemoteFolderCreatorResolver.kt
 app-common/src/main/kotlin/net/thunderbird/app/common/feature/mail/AppCommonFeatureMailDiModule.kt
+# - The folder management screen (#55; new files in feature/account/settings/impl/.../ui/foldermanagement) renames
+#   and deletes folders for backends that implement RemoteFolderRenamer/RemoteFolderDeleter. It needs a route, an
+#   entry in the general account settings, strings, and the bindings that resolve the account's backend.
+app-common/build.gradle.kts
+feature/account/settings/api/src/main/kotlin/net/thunderbird/feature/account/settings/api/AccountSettingsRoute.kt
+feature/account/settings/impl/build.gradle.kts
+feature/account/settings/impl/src/main/kotlin/net/thunderbird/feature/account/settings/FeatureAccountSettingsDiModule.kt
+feature/account/settings/impl/src/main/kotlin/net/thunderbird/feature/account/settings/impl/DefaultAccountSettingsNavigation.kt
+feature/account/settings/impl/src/main/kotlin/net/thunderbird/feature/account/settings/impl/ui/general/GeneralSettingId.kt
+feature/account/settings/impl/src/main/kotlin/net/thunderbird/feature/account/settings/impl/ui/general/GeneralSettingsBuilder.kt
+feature/account/settings/impl/src/main/kotlin/net/thunderbird/feature/account/settings/impl/ui/general/GeneralSettingsContract.kt
+feature/account/settings/impl/src/main/kotlin/net/thunderbird/feature/account/settings/impl/ui/general/GeneralSettingsScreen.kt
+feature/account/settings/impl/src/main/kotlin/net/thunderbird/feature/account/settings/impl/ui/general/GeneralSettingsViewModel.kt
+feature/account/settings/impl/src/main/res/values/strings.xml
+feature/account/settings/impl/src/test/kotlin/net/thunderbird/feature/account/settings/FeatureAccountSettingsDiModuleTest.kt
+feature/account/settings/impl/src/test/kotlin/net/thunderbird/feature/account/settings/impl/ui/general/GeneralSettingsBuilderTest.kt
+feature/account/settings/impl/src/test/kotlin/net/thunderbird/feature/account/settings/impl/ui/general/GeneralSettingsScreenKtTest.kt
+feature/launcher/src/main/kotlin/app/k9mail/feature/launcher/navigation/FeatureLauncherNavHost.kt
 # - SteppedSearch (a new file in backend/api/src/main/java/net/thunderbird/backend/api/search): backends whose
 #   server search is a scan the server resumes from a cursor run one step at a time, so remote search shows what
 #   it found and lets the user search further, instead of holding the list until the whole folder is searched.
