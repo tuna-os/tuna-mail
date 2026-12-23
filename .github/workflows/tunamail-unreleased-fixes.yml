@@ -14,22 +14,29 @@ name: Tuna Mail - Unreleased fixes
 #
 # When this is red, approve the waiting "Tuna Mail - Release" run under Actions, or redo it if it
 # failed (docs/tunamail/MAINTAINING.md, "Releasing"). The check reads commit titles, tags and the
-# list of releases, runs nothing from the tree, and releases nothing. A security fix whose title
-# does not say so is not seen.
+# list of releases, and releases nothing. A security fix whose title does not say so is not seen.
 #
-# The script and its tests live in tuna-os/gtk-office-suite (tools/release), where the check
-# was accepted for every publishing repository (tuna-os/gtk-office-suite#2808). It is fetched at
-# a pinned commit; move the pin by hand when the script changes there.
+# tools/tunamail/check-unreleased-fixes.sh picks the release and says which commits count. The
+# script it calls to find the waiting commits lives in tuna-os/gtk-office-suite (tools/release),
+# where the check was accepted for every publishing repository (tuna-os/gtk-office-suite#2808).
+# That one is fetched at a pinned commit; move the pin by hand when the script changes there.
+#
+# A pull request that changes this check runs its tests only, so a waiting fix never fails one.
 
 on:
   schedule:
     - cron: '53 7 * * *'
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/tunamail-unreleased-fixes.yml'
+      - 'tools/tunamail/check-unreleased-fixes.sh'
+      - 'tools/tunamail/test-check-unreleased-fixes.sh'
 
 permissions: {}
 
 concurrency:
-  group: tunamail-unreleased-fixes
+  group: tunamail-unreleased-fixes-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,7 +53,7 @@ jobs:
       - name: Checkout the repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
           # The check reads the history and the tags; it refuses a shallow clone.
           fetch-depth: 0
           persist-credentials: false
@@ -60,29 +67,12 @@ jobs:
           sparse-checkout: tools/release
           persist-credentials: false
 
+      - name: Test the check
+        run: tools/tunamail/test-check-unreleased-fixes.sh .release-check/tools/release/check_unreleased_security_fixes.py
+
       - name: Fail when a merged security fix has waited over 7 days for a release
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        # A fix counts when its title starts with fix(security), or starts with fix, deps or
-        # build and names an advisory (GHSA-, CVE-).
-        #
-        # The APK is built from the whole tree, so every path counts except the ones a Tuna Mail
-        # release never ships: workflows, documentation and the two upstream apps.
-        run: |
-          published=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[]
-            | select((.draft or .prerelease) | not) | .tag_name
-            | select(test("^tunamail-v[0-9]+\\.[0-9]+\\.[0-9]+$"))')
-          latest=$(sort -V <<< "$published" | tail -n 1)
-          if [ -z "$latest" ]; then
-            echo "::error::No published Tuna Mail release found, so there is nothing to measure against."
-            exit 1
-          fi
-          echo "Latest published release: $latest"
-          # The exact tag, not tunamail-v*: a newer tag may still be waiting for approval.
-          python3 .release-check/tools/release/check_unreleased_security_fixes.py \
-            --tag-pattern "$latest" \
-            --subject '^(fix\(security\)|(fix|deps|build)(\([a-z0-9-]+\))?: .*(GHSA|CVE)-[0-9a-z])' \
-            --path . \
-            --path ':(exclude).github' --path ':(exclude)docs' --path ':(exclude)*.md' \
-            --path ':(exclude)app-k9mail' --path ':(exclude)app-thunderbird'
+        run: tools/tunamail/check-unreleased-fixes.sh .release-check/tools/release/check_unreleased_security_fixes.py
