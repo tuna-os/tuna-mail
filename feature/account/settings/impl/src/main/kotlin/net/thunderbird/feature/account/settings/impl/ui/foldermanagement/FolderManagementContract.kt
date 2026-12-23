@@ -13,6 +13,7 @@ internal interface FolderManagementContract {
         val folders: List<RemoteFolder> = emptyList(),
         val canRename: Boolean = false,
         val canDelete: Boolean = false,
+        val isUnsupported: Boolean = false,
         val message: Message? = null,
     )
 

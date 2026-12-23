@@ -1,9 +1,11 @@
 package net.thunderbird.feature.account.settings.impl.ui.foldermanagement
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,7 @@ import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderM
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Message
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.State
 import net.thunderbird.feature.mail.folder.FolderType
+import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
 import net.thunderbird.feature.mail.folder.api.RemoteFolder
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -78,7 +81,7 @@ private fun FolderManagementContent(
         state = state,
         onRename = { folder ->
             folderToRename = folder
-            renameValue = folder.name
+            renameValue = folder.name.substringAfterLast(FOLDER_DEFAULT_PATH_DELIMITER)
         },
         onDelete = { folderToDelete = it },
     )
@@ -141,23 +144,25 @@ private fun folderSettings(
     onRename: (RemoteFolder) -> Unit,
     onDelete: (RemoteFolder) -> Unit,
 ): ImmutableList<Setting> = buildList {
-    if (state.folders.isEmpty() && !state.isLoading && state.message != Message.LoadFailed) {
+    if (state.isUnsupported) {
         add(
-            SettingDecoration.Custom(id = "folder_management_empty") { modifier ->
-                TextBodyMedium(
-                    text = stringResource(R.string.account_settings_folder_management_empty),
-                    modifier = modifier,
-                )
-            },
+            textItem(
+                id = "folder_management_unavailable",
+                textResId = R.string.account_settings_folder_management_unavailable,
+            ),
         )
     }
+    if (state.folders.isEmpty() && !state.isLoading && state.message != Message.LoadFailed) {
+        add(textItem(id = "folder_management_empty", textResId = R.string.account_settings_folder_management_empty))
+    }
     state.folders.forEach { folder ->
+        val isUserFolder = folder.type == FolderType.REGULAR
         add(
             SettingDecoration.Custom(id = "folder_management_${folder.id}") { modifier ->
                 FolderManagementItem(
                     folder = folder,
-                    canRename = state.canRename,
-                    canDelete = state.canDelete && folder.type == FolderType.REGULAR,
+                    canRename = state.canRename && isUserFolder,
+                    canDelete = state.canDelete && isUserFolder,
                     onRename = { onRename(folder) },
                     onDelete = { onDelete(folder) },
                     modifier = modifier,
@@ -166,6 +171,13 @@ private fun folderSettings(
         )
     }
 }.toImmutableList()
+
+private fun textItem(id: String, @StringRes textResId: Int): Setting = SettingDecoration.Custom(id = id) { modifier ->
+    TextBodyMedium(
+        text = stringResource(textResId),
+        modifier = modifier.padding(horizontal = BoltTheme.spacings.double, vertical = BoltTheme.spacings.oneHalf),
+    )
+}
 
 @Composable
 private fun RenameFolderDialog(

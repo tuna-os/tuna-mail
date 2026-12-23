@@ -5,6 +5,7 @@ import kotlinx.coroutines.launch
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.backend.api.folder.RemoteFolderDeleter
 import net.thunderbird.backend.api.folder.RemoteFolderRenamer
+import net.thunderbird.components.core.outcome.Outcome
 import net.thunderbird.components.core.outcome.handle
 import net.thunderbird.core.ui.contract.mvi.BaseViewModel
 import net.thunderbird.feature.account.AccountId
@@ -28,15 +29,24 @@ internal class FolderManagementViewModel(
 
     init {
         viewModelScope.launch {
-            remoteFolderRenamer = remoteFolderRenamerFactory.create(accountId)
-            updateState { state -> state.copy(canRename = remoteFolderRenamer?.isRenameSupported == true) }
-        }
-        viewModelScope.launch {
-            remoteFolderDeleter = remoteFolderDeleterFactory.create(accountId)
-            updateState { state -> state.copy(canDelete = remoteFolderDeleter?.isDeleteSupported == true) }
+            resolveCapabilities()
         }
         viewModelScope.launch {
             loadFolders()
+        }
+    }
+
+    private suspend fun resolveCapabilities() {
+        val renamer = remoteFolderRenamerFactory.create(accountId)
+        val deleter = remoteFolderDeleterFactory.create(accountId)
+        remoteFolderRenamer = renamer
+        remoteFolderDeleter = deleter
+        updateState { state ->
+            state.copy(
+                canRename = renamer.isRenameSupported,
+                canDelete = deleter.isDeleteSupported,
+                isUnsupported = !renamer.isRenameSupported && !deleter.isDeleteSupported,
+            )
         }
     }
 
@@ -57,21 +67,7 @@ internal class FolderManagementViewModel(
         }
 
         viewModelScope.launch {
-            renamer.rename(folder.serverId, newName).handle(
-                onSuccess = {
-                    updateState { state ->
-                        state.copy(
-                            folders = state.folders.map { currentFolder ->
-                                if (currentFolder.id == folder.id) currentFolder.copy(name = newName) else currentFolder
-                            },
-                            message = Message.Done,
-                        )
-                    }
-                },
-                onFailure = { error ->
-                    updateState { state -> state.copy(message = error.toMessage()) }
-                },
-            )
+            showOutcome(renamer.rename(folder.serverId, newName))
         }
     }
 
@@ -83,27 +79,32 @@ internal class FolderManagementViewModel(
         }
 
         viewModelScope.launch {
-            deleter.delete(folder.serverId).handle(
-                onSuccess = {
-                    updateState { state ->
-                        state.copy(
-                            folders = state.folders.filterNot { it.id == folder.id },
-                            message = Message.Done,
-                        )
-                    }
-                },
-                onFailure = { error ->
-                    updateState { state -> state.copy(message = error.toMessage()) }
-                },
-            )
+            showOutcome(deleter.delete(folder.serverId))
+        }
+    }
+
+    private suspend fun showOutcome(
+        outcome: Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error>,
+    ) {
+        when (outcome) {
+            is Outcome.Success -> queryFolders(successMessage = Message.Done)
+            is Outcome.Failure -> updateState { state -> state.copy(message = outcome.error.toMessage()) }
         }
     }
 
     private suspend fun loadFolders() {
         updateState { state -> state.copy(isLoading = true, message = null) }
+        queryFolders(successMessage = null)
+    }
+
+    /**
+     * Shows the folders the store holds now. A folder's name is its path, so renaming or deleting one folder also
+     * changes the folders below it; the backend has mirrored all of that into the store when it reports success.
+     */
+    private suspend fun queryFolders(successMessage: Message?) {
         remoteFolderQueryRepository.getAllByAccountId(accountId).handle(
             onSuccess = { folders ->
-                updateState { state -> state.copy(isLoading = false, folders = folders) }
+                updateState { state -> state.copy(isLoading = false, folders = folders, message = successMessage) }
             },
             onFailure = {
                 updateState { state -> state.copy(isLoading = false, message = Message.LoadFailed) }
