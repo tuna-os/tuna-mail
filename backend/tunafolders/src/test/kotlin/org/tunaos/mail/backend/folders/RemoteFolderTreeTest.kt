@@ -45,6 +45,24 @@ class RemoteFolderTreeTest {
     }
 
     @Test
+    fun `changeability is remembered by a new tree on the same storage`() {
+        RemoteFolderTree(storage, provider).mirror(FOLDERS)
+
+        assertThat(testSubject.isChangeable(WORK)).isEqualTo(true)
+        assertThat(testSubject.isChangeable(INBOX)).isEqualTo(false)
+    }
+
+    @Test
+    fun `no folder is changeable until a tree has been mirrored`() {
+        val beforeMirror = testSubject.isChangeable(WORK)
+        RemoteFolderTree(storage, provider).mirror(FOLDERS)
+        val afterMirror = testSubject.isChangeable(WORK)
+
+        assertThat(beforeMirror).isEqualTo(false)
+        assertThat(afterMirror).isEqualTo(true)
+    }
+
+    @Test
     fun `mirror renames changed folders and drops deleted ones`() {
         testSubject.mirror(FOLDERS)
 

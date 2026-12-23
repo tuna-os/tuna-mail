@@ -19,10 +19,21 @@ class RemoteFolderTree<F>(
     private val provider: RemoteFolderProvider<F>,
 ) {
     @Volatile
-    private var changeableFolderIds: Set<String> = emptySet()
+    private var changeableFolderIds: Set<String>? = null
 
-    /** Whether [folderServerId] is changeable according to the provider's most recently mirrored tree. */
-    fun isChangeable(folderServerId: String): Boolean = folderServerId in changeableFolderIds
+    /**
+     * Whether [folderServerId] is changeable according to the provider's most recently mirrored tree, which the
+     * store remembers across restarts. Before the first mirror no folder is.
+     */
+    fun isChangeable(folderServerId: String): Boolean {
+        val folderIds = changeableFolderIds ?: loadChangeableFolderIds()?.also { changeableFolderIds = it }
+        return folderIds != null && folderServerId in folderIds
+    }
+
+    private fun loadChangeableFolderIds(): Set<String>? =
+        backendStorage.getExtraString(EXTRA_CHANGEABLE_FOLDER_IDS)
+            ?.split(LIST_SEPARATOR)
+            ?.filterTo(mutableSetOf()) { it.isNotEmpty() }
 
     /** Makes the store's folders those in [folders], the provider's whole tree. */
     fun mirror(folders: List<F>) {
@@ -47,7 +58,9 @@ class RemoteFolderTree<F>(
             )
             deleteFolders((localIds - nodesById.keys).toList())
         }
-        changeableFolderIds = nodes.filter { it.isChangeable }.mapTo(mutableSetOf()) { it.id }
+        val changeableIds = nodes.filter { it.isChangeable }.mapTo(mutableSetOf()) { it.id }
+        backendStorage.setExtraString(EXTRA_CHANGEABLE_FOLDER_IDS, changeableIds.joinToString(LIST_SEPARATOR))
+        changeableFolderIds = changeableIds
         provider.onMirrored(folders)
     }
 
@@ -159,5 +172,10 @@ class RemoteFolderTree<F>(
             current = current.parentId?.let(nodesById::get)
         }
         return names.joinToString(FOLDER_DEFAULT_PATH_DELIMITER)
+    }
+
+    private companion object {
+        const val EXTRA_CHANGEABLE_FOLDER_IDS = "changeableFolderIds"
+        const val LIST_SEPARATOR = "\n"
     }
 }

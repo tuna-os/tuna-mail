@@ -53,6 +53,7 @@ class FolderManagementViewModelTest {
 
         val turbines = initializedTurbines(testSubject)
         testSubject.event(Event.RenameFolder(folder, "Renamed"))
+        turbines.awaitWorkingState()
         advanceUntilIdle()
 
         assertThat(turbines.awaitStateItem()).isEqualTo(doneState(renamedFolder))
@@ -82,12 +83,10 @@ class FolderManagementViewModelTest {
         val turbines = initializedTurbines(testSubject)
         val event = Event.RenameFolder(folder, "Renamed")
         testSubject.event(event)
-        val workingState = turbines.awaitStateItem()
+        turbines.awaitWorkingState()
         testScope.runCurrent()
         testSubject.event(event)
 
-        assertThat(workingState.isChanging).isEqualTo(true)
-        assertThat(workingState.message).isEqualTo(Message.Working)
         assertThat(requestStarted.isCompleted).isEqualTo(true)
 
         completeRequest.complete(Unit)
@@ -95,6 +94,7 @@ class FolderManagementViewModelTest {
 
         assertThat(renamer.callCount).isEqualTo(1)
         assertThat(turbines.awaitStateItem()).isEqualTo(doneState(folder.copy(name = "Renamed")))
+        turbines.stateTurbine.ensureAllEventsConsumed()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -119,12 +119,10 @@ class FolderManagementViewModelTest {
         val turbines = initializedTurbines(testSubject)
         val event = Event.DeleteFolder(folder)
         testSubject.event(event)
-        val workingState = turbines.awaitStateItem()
+        turbines.awaitWorkingState()
         testScope.runCurrent()
         testSubject.event(event)
 
-        assertThat(workingState.isChanging).isEqualTo(true)
-        assertThat(workingState.message).isEqualTo(Message.Working)
         assertThat(requestStarted.isCompleted).isEqualTo(true)
 
         completeRequest.complete(Unit)
@@ -132,6 +130,7 @@ class FolderManagementViewModelTest {
 
         assertThat(deleter.callCount).isEqualTo(1)
         assertThat(turbines.awaitStateItem()).isEqualTo(doneState())
+        turbines.stateTurbine.ensureAllEventsConsumed()
     }
 
     @Test
@@ -145,6 +144,7 @@ class FolderManagementViewModelTest {
 
         val turbines = initializedTurbines(testSubject)
         testSubject.event(Event.RenameFolder(child, "Clients"))
+        turbines.awaitWorkingState()
         advanceUntilIdle()
 
         assertThat(turbines.awaitStateItem()).isEqualTo(doneState(parent, renamedChild))
@@ -162,6 +162,7 @@ class FolderManagementViewModelTest {
 
         val turbines = initializedTurbines(testSubject)
         testSubject.event(Event.RenameFolder(parent, "Office"))
+        turbines.awaitWorkingState()
         advanceUntilIdle()
 
         assertThat(turbines.awaitStateItem()).isEqualTo(doneState(renamedParent, movedChild))
@@ -178,6 +179,7 @@ class FolderManagementViewModelTest {
 
         val turbines = initializedTurbines(testSubject)
         testSubject.event(Event.DeleteFolder(parent))
+        turbines.awaitWorkingState()
         advanceUntilIdle()
 
         assertThat(turbines.awaitStateItem()).isEqualTo(doneState(other))
@@ -193,9 +195,12 @@ class FolderManagementViewModelTest {
 
         val turbines = initializedTurbines(testSubject)
         testSubject.event(Event.DeleteFolder(folder))
+        turbines.awaitWorkingState()
         advanceUntilIdle()
 
-        assertThat(turbines.awaitStateItem().message).isEqualTo(Message.LoadFailed)
+        val finalState = turbines.awaitStateItem()
+        assertThat(finalState.message).isEqualTo(Message.LoadFailed)
+        assertThat(finalState.isChanging).isEqualTo(false)
     }
 
     @Test
@@ -210,9 +215,12 @@ class FolderManagementViewModelTest {
 
         val turbines = initializedTurbines(testSubject)
         testSubject.event(Event.RenameFolder(folder, "Invalid/name"))
+        turbines.awaitWorkingState()
         advanceUntilIdle()
 
-        assertThat(turbines.awaitStateItem().message).isEqualTo(Message.Rejected("Invalid name"))
+        val finalState = turbines.awaitStateItem()
+        assertThat(finalState.message).isEqualTo(Message.Rejected("Invalid name"))
+        assertThat(finalState.isChanging).isEqualTo(false)
     }
 
     @Test
@@ -227,9 +235,12 @@ class FolderManagementViewModelTest {
 
         val turbines = initializedTurbines(testSubject)
         testSubject.event(Event.RenameFolder(folder, "Renamed"))
+        turbines.awaitWorkingState()
         advanceUntilIdle()
 
-        assertThat(turbines.awaitStateItem().message).isEqualTo(Message.NotFound)
+        val finalState = turbines.awaitStateItem()
+        assertThat(finalState.message).isEqualTo(Message.NotFound)
+        assertThat(finalState.isChanging).isEqualTo(false)
     }
 
     @Test
@@ -244,9 +255,12 @@ class FolderManagementViewModelTest {
 
         val turbines = initializedTurbines(testSubject)
         testSubject.event(Event.DeleteFolder(folder))
+        turbines.awaitWorkingState()
         advanceUntilIdle()
 
-        assertThat(turbines.awaitStateItem().message).isEqualTo(Message.Failed("Server unavailable"))
+        val finalState = turbines.awaitStateItem()
+        assertThat(finalState.message).isEqualTo(Message.Failed("Server unavailable"))
+        assertThat(finalState.isChanging).isEqualTo(false)
     }
 
     @Test
@@ -284,6 +298,12 @@ class FolderManagementViewModelTest {
             viewModel = testSubject,
             initialState = testSubject.state.value,
         )
+    }
+
+    private suspend fun MviTurbines<State, FolderManagementContract.Effect>.awaitWorkingState() {
+        val workingState = awaitStateItem()
+        assertThat(workingState.isChanging).isEqualTo(true)
+        assertThat(workingState.message).isEqualTo(Message.Working)
     }
 
     private fun createTestSubject(

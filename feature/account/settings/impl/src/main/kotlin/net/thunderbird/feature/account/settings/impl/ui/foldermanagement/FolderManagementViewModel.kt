@@ -98,6 +98,7 @@ internal class FolderManagementViewModel(
             try {
                 showOutcome(change())
             } finally {
+                // The outcome already ended the change; this only does so after an exception or cancellation.
                 updateState { state ->
                     state.copy(
                         isChanging = false,
@@ -113,7 +114,10 @@ internal class FolderManagementViewModel(
     ) {
         when (outcome) {
             is Outcome.Success -> queryFolders(successMessage = Message.Done)
-            is Outcome.Failure -> updateState { state -> state.copy(message = outcome.error.toMessage()) }
+
+            is Outcome.Failure -> updateState { state ->
+                state.copy(isChanging = false, message = outcome.error.toMessage())
+            }
         }
     }
 
@@ -154,6 +158,7 @@ internal class FolderManagementViewModel(
                         folders = folders,
                         renameableFolderServerIds = renameableFolderServerIds,
                         deletableFolderServerIds = deletableFolderServerIds,
+                        isChanging = false,
                         message = successMessage,
                     )
                 }
@@ -164,6 +169,7 @@ internal class FolderManagementViewModel(
                         isLoading = false,
                         renameableFolderServerIds = emptySet(),
                         deletableFolderServerIds = emptySet(),
+                        isChanging = false,
                         message = Message.LoadFailed,
                     )
                 }
