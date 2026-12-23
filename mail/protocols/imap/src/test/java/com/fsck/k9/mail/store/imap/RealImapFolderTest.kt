@@ -55,7 +55,6 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
-import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
@@ -276,17 +275,13 @@ class RealImapFolderTest {
     }
 
     @Test
-    fun `rename() should issue RENAME and move the subscription to the new name`() {
+    fun `rename() should issue RENAME command`() {
         val testSubject = createFolder("Work.Old")
 
         val success = testSubject.rename(createFolder("Work.New"))
 
         assertThat(success).isTrue()
-        inOrder(imapConnection) {
-            verify(imapConnection).executeSimpleCommand("""RENAME "Work.Old" "Work.New"""")
-            verify(imapConnection).executeSimpleCommand("""SUBSCRIBE "Work.New"""")
-            verify(imapConnection).executeSimpleCommand("""UNSUBSCRIBE "Work.Old"""")
-        }
+        assertCommandIssued("""RENAME "Work.Old" "Work.New"""")
     }
 
     @Test
@@ -318,7 +313,7 @@ class RealImapFolderTest {
     }
 
     @Test
-    fun `rename() refused by the server should return false and leave subscriptions alone`() {
+    fun `rename() refused by the server should return false`() {
         val testSubject = createFolder("Old")
         doThrow(NegativeImapResponseException::class)
             .whenever(imapConnection).executeSimpleCommand("""RENAME "Old" "New"""")
@@ -326,8 +321,6 @@ class RealImapFolderTest {
         val success = testSubject.rename(createFolder("New"))
 
         assertThat(success).isFalse()
-        verify(imapConnection, never()).executeSimpleCommand("""SUBSCRIBE "New"""")
-        verify(imapConnection, never()).executeSimpleCommand("""UNSUBSCRIBE "Old"""")
     }
 
     @Test
@@ -342,26 +335,39 @@ class RealImapFolderTest {
     }
 
     @Test
-    fun `rename() with refused SUBSCRIBE should succeed and still unsubscribe the old name`() {
-        val testSubject = createFolder("Old")
-        doThrow(NegativeImapResponseException::class)
-            .whenever(imapConnection).executeSimpleCommand("""SUBSCRIBE "New"""")
+    fun `subscribe() and unsubscribe() should use the encoded name with the configured prefix`() {
+        val imapStore = FakeInternalImapStore(config = imapStoreConfig, imapPrefix = "INBOX", pathDelimiter = ".")
+        val testSubject = createFolder("über", internalImapStore = imapStore)
 
-        val success = testSubject.rename(createFolder("New"))
+        val isSubscribed = testSubject.subscribe()
+        val isUnsubscribed = testSubject.unsubscribe()
 
-        assertThat(success).isTrue()
-        assertCommandIssued("""UNSUBSCRIBE "Old"""")
+        assertThat(isSubscribed).isTrue()
+        assertThat(isUnsubscribed).isTrue()
+        assertCommandIssued("""SUBSCRIBE "INBOX.&APw-ber"""")
+        assertCommandIssued("""UNSUBSCRIBE "INBOX.&APw-ber"""")
     }
 
     @Test
-    fun `rename() that loses the connection after RENAME should succeed`() {
-        val testSubject = createFolder("Old")
+    fun `subscribe() refused by the server should return false`() {
+        val testSubject = createFolder("New")
+        doThrow(NegativeImapResponseException::class)
+            .whenever(imapConnection).executeSimpleCommand("""SUBSCRIBE "New"""")
+
+        val success = testSubject.subscribe()
+
+        assertThat(success).isFalse()
+    }
+
+    @Test
+    fun `subscribe() with IOException should throw MessagingException and close the connection`() {
+        val testSubject = createFolder("New")
         doThrow(IOException::class).whenever(imapConnection).executeSimpleCommand("""SUBSCRIBE "New"""")
-        doThrow(IOException::class).whenever(imapConnection).executeSimpleCommand("""UNSUBSCRIBE "Old"""")
 
-        val success = testSubject.rename(createFolder("New"))
-
-        assertThat(success).isTrue()
+        assertFailure {
+            testSubject.subscribe()
+        }.isInstanceOf<MessagingException>()
+        verify(imapConnection).close()
     }
 
     @Test

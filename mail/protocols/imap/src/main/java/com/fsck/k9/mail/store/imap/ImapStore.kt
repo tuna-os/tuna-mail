@@ -16,6 +16,10 @@ interface ImapStore {
     @Throws(MessagingException::class)
     fun getFolders(): List<FolderListItem>
 
+    /** Like [getFolders], but also tells what the server has beyond the folders to show. */
+    @Throws(MessagingException::class)
+    fun getFolderList(): ImapFolderList
+
     fun closeAllConnections()
 
     fun fetchImapPrefix()

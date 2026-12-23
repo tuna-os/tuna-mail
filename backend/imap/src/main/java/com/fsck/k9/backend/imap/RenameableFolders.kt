@@ -3,6 +3,7 @@ package com.fsck.k9.backend.imap
 import com.fsck.k9.backend.api.BackendStorage
 import com.fsck.k9.mail.FolderType
 import com.fsck.k9.mail.store.imap.FolderListItem
+import com.fsck.k9.mail.store.imap.ImapFolderList
 import com.fsck.k9.mail.store.imap.ImapStore
 import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
 import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
@@ -36,9 +37,12 @@ internal class RenameableFolders(private val backendStorage: BackendStorage) {
     }
 }
 
-/** The server's folders with the server ids the store uses for them, i.e. without [prefix]. */
+/** An [ImapFolderList] with the server ids the store uses, i.e. without [prefix]. */
 internal data class NormalizedFolderList(
     val folders: List<FolderListItem>,
+    val allFolders: List<FolderListItem>,
+    private val serverIds: Set<String>,
+    private val parentServerIds: Set<String>,
     val delimiter: FolderPathDelimiter?,
     private val prefix: String?,
 ) {
@@ -49,27 +53,50 @@ internal data class NormalizedFolderList(
             serverId.none { it.isISOControl() } &&
             GMAIL_PREFIXES.none { serverId.startsWith(it) } &&
             !isAmbiguous(serverId) &&
-            !hasSubfolders(serverId)
+            serverId !in parentServerIds
     }
 
-    /** Whether a folder with this server id exists. The name of the inbox is not case-sensitive. */
-    fun contains(serverId: String): Boolean = isInbox(serverId) || folders.any { it.serverId == serverId }
+    /** Whether this server id is in use, if only by a name that can't be selected. INBOX is not case-sensitive. */
+    fun contains(serverId: String): Boolean = isInbox(serverId) || serverId in serverIds
+
+    fun findFolder(serverId: String): FolderListItem? = allFolders.firstOrNull { it.serverId == serverId }
+
+    /** Whether this list, read after [rename] was sent to the server, shows that the server carried it out. */
+    fun isRenamed(rename: FolderRename): Boolean =
+        findFolder(rename.oldServerId) == null && findFolder(rename.newServerId) != null
+
+    /** The list after [rename] on the server. */
+    fun withRenamed(rename: FolderRename): NormalizedFolderList {
+        fun List<FolderListItem>.withRenamed() = map {
+            if (it.serverId == rename.oldServerId) it.copy(serverId = rename.newServerId) else it
+        }
+        return copy(
+            folders = folders.withRenamed(),
+            allFolders = allFolders.withRenamed(),
+            serverIds = serverIds - rename.oldServerId + rename.newServerId,
+        )
+    }
 
     private fun isInbox(serverId: String) = serverId.equals("INBOX", ignoreCase = true)
 
     /** Commands don't add the prefix to an id that starts with it, so they would use another folder. */
     private fun isAmbiguous(serverId: String) = !prefix.isNullOrEmpty() && serverId.startsWith(prefix)
-
-    private fun hasSubfolders(serverId: String) =
-        delimiter != null && folders.any { it.serverId.startsWith(serverId + delimiter) }
 }
 
-/** Call this after [ImapStore.getFolders], which may be what finds out the prefix. */
-internal fun ImapStore.normalizeFolders(folders: List<FolderListItem>) = NormalizedFolderList(
-    folders = folders.map { it.copy(serverId = normalizeServerId(it.serverId)) },
-    delimiter = folders.firstNotNullOfOrNull { it.folderPathDelimiter },
-    prefix = combinedPrefix,
-)
+internal fun ImapStore.getNormalizedFolderList(): NormalizedFolderList {
+    val folderList = getFolderList()
 
-internal fun ImapStore.normalizeServerId(serverId: String): String =
+    // Reading the list may be what finds out the prefix, so don't use it before.
+    fun List<FolderListItem>.normalize() = map { it.copy(serverId = normalizeServerId(it.serverId)) }
+    return NormalizedFolderList(
+        folders = folderList.folders.normalize(),
+        allFolders = folderList.allFolders.normalize(),
+        serverIds = folderList.serverIds.mapTo(mutableSetOf()) { normalizeServerId(it) },
+        parentServerIds = folderList.parentServerIds.mapTo(mutableSetOf()) { normalizeServerId(it) },
+        delimiter = folderList.allFolders.firstNotNullOfOrNull { it.folderPathDelimiter },
+        prefix = combinedPrefix,
+    )
+}
+
+private fun ImapStore.normalizeServerId(serverId: String): String =
     combinedPrefix?.let { serverId.removePrefix(prefix = it) } ?: serverId

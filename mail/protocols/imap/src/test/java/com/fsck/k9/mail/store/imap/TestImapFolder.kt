@@ -137,6 +137,14 @@ internal open class TestImapFolder(
         throw UnsupportedOperationException("not implemented")
     }
 
+    override fun subscribe(): Boolean {
+        throw UnsupportedOperationException("not implemented")
+    }
+
+    override fun unsubscribe(): Boolean {
+        throw UnsupportedOperationException("not implemented")
+    }
+
     fun throwOnOpen(block: () -> Nothing) {
         openAction = block
     }

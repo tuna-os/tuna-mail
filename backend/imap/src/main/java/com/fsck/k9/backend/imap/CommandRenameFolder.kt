@@ -1,7 +1,6 @@
 package com.fsck.k9.backend.imap
 
 import com.fsck.k9.backend.api.BackendStorage
-import com.fsck.k9.backend.api.updateFolders
 import com.fsck.k9.mail.store.imap.ImapStore
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
 import net.thunderbird.components.core.logging.Logger
@@ -16,11 +15,12 @@ private const val TAG = "CommandRenameFolder"
  * folder is changed in place; a folder list refresh would replace it with a new, empty one.
  */
 internal class CommandRenameFolder(
-    private val backendStorage: BackendStorage,
+    backendStorage: BackendStorage,
     private val imapStore: ImapStore,
     private val logger: Logger,
 ) {
     private val renameableFolders = RenameableFolders(backendStorage)
+    private val unsettledRenames = UnsettledRenames(backendStorage, imapStore, logger)
 
     /** See [RenameableFolders.folderPathDelimiter]. */
     val folderPathDelimiter: FolderPathDelimiter get() = renameableFolders.folderPathDelimiter
@@ -47,11 +47,17 @@ internal class CommandRenameFolder(
         folderServerId: String,
         newName: String,
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> {
-        val folderList = imapStore.normalizeFolders(imapStore.getFolders())
-        val folder = folderList.folders.firstOrNull { it.serverId == folderServerId }
-        val newServerId = folderList.parentPathOf(folderServerId) + newName
+        val interruptedRename = unsettledRenames.startedRename
+        val folderList = unsettledRenames.settle(imapStore.getNormalizedFolderList())
+        renameableFolders.update(folderList)
+
+        val folder = folderList.findFolder(folderServerId)
+        val rename = FolderRename(folderServerId, folderList.parentPathOf(folderServerId) + newName)
 
         return when {
+            // The user tries again, but the server did it the first time.
+            folder == null && rename == interruptedRename && folderList.isRenamed(rename) -> done()
+
             folder == null -> Outcome.failure(RemoteFolderChangeOutcome.Error.NotFound)
 
             folderList.delimiter != null && folderList.delimiter in newName ->
@@ -59,29 +65,38 @@ internal class CommandRenameFolder(
 
             !folderList.isRenameable(folder) -> rejected("This folder can't be renamed")
 
-            folderList.contains(newServerId) -> rejected("A folder with this name already exists")
+            folderList.contains(rename.newServerId) -> rejected("A folder with this name already exists")
 
-            !imapStore.getFolder(folderServerId).rename(imapStore.getFolder(newServerId)) ->
-                failed("The server refused to rename the folder")
+            !sendRename(rename) -> failed("The server refused to rename the folder")
 
             else -> {
-                renameInStore(folderServerId, newServerId)
-                val renamedFolders = folderList.folders.map {
-                    if (it == folder) it.copy(serverId = newServerId) else it
-                }
-                renameableFolders.update(folderList.copy(folders = renamedFolders))
-                Outcome.success(RemoteFolderChangeOutcome.Success.Done)
+                unsettledRenames.completeInStore(rename)
+                val newFolderList = folderList.withRenamed(rename)
+                renameableFolders.update(newFolderList)
+                unsettledRenames.moveSubscriptions(newFolderList)
+                done()
             }
         }
     }
 
-    private fun renameInStore(folderServerId: String, newServerId: String) {
-        val isNewServerIdStored = newServerId in backendStorage.getFolderServerIds()
-        backendStorage.updateFolders {
-            // The server had no such folder before the rename, so what is stored is a leftover of a removed one.
-            if (isNewServerIdStored) deleteFolders(listOf(newServerId))
-            changeFolderServerId(folderServerId, newServerId, name = newServerId)
+    /** Returns `false` if the server refused. If it is unknown what the server did, a later folder list will tell. */
+    private fun sendRename(rename: FolderRename): Boolean {
+        unsettledRenames.startedRename = rename
+        val isRenamed = try {
+            imapStore.getFolder(rename.oldServerId).rename(imapStore.getFolder(rename.newServerId))
+        } catch (e: MessagingException) {
+            if (!isRenamedOnServer(rename)) throw e
+            true
         }
+        if (!isRenamed) unsettledRenames.startedRename = null
+        return isRenamed
+    }
+
+    private fun isRenamedOnServer(rename: FolderRename): Boolean = try {
+        imapStore.getNormalizedFolderList().isRenamed(rename)
+    } catch (e: MessagingException) {
+        logger.warn(TAG, e) { "Could not check whether the server renamed a folder" }
+        false
     }
 
     /** The path up to and including the last delimiter; empty for a top-level folder. */
@@ -91,6 +106,8 @@ internal class CommandRenameFolder(
         } else {
             serverId.substringBeforeLast(delimiter) + delimiter
         }
+
+    private fun done() = Outcome.success(RemoteFolderChangeOutcome.Success.Done)
 
     private fun rejected(reason: String) = Outcome.failure(RemoteFolderChangeOutcome.Error.Rejected(reason))
 

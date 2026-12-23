@@ -3,6 +3,7 @@ package com.fsck.k9.mail.store.imap
 import assertk.assertFailure
 import assertk.assertThat
 import assertk.assertions.containsExactly
+import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isInstanceOf
 import assertk.assertions.isNotNull
 import assertk.assertions.isSameInstanceAs
@@ -216,6 +217,33 @@ class RealImapStoreTest {
 
         assertThat(folders).isNotNull()
         assertThat(folders.map { it.serverId }).containsExactly("INBOX", "Folder.SubFolder")
+    }
+
+    @Test
+    fun `getFolderList() should tell about unsubscribed and non-selectable names`() {
+        val imapStore = createTestImapStore(isSubscribedFoldersOnly = true)
+        val imapConnection = createMockConnection().stub {
+            on { executeSimpleCommand("""LSUB "" "*"""") } doReturn listOf(
+                createImapResponse("""* LSUB () "." "Work""""),
+                createImapResponse("5 OK Success"),
+            )
+            on { executeSimpleCommand("""LIST "" "*"""") } doReturn listOf(
+                createImapResponse("""* LIST () "." "Work""""),
+                createImapResponse("""* LIST (\Noselect) "." "Work.A""""),
+                createImapResponse("""* LIST () "." "Work.A.B""""),
+                createImapResponse("""* LIST (\HasChildren) "." "Shared""""),
+                createImapResponse("""* LIST (\NonExistent) "." "Gone""""),
+                createImapResponse("6 OK Success"),
+            )
+        }
+        imapStore.enqueueImapConnection(imapConnection)
+
+        val folderList = imapStore.getFolderList()
+
+        assertThat(folderList.folders.map { it.serverId }).containsExactly("INBOX", "Work")
+        assertThat(folderList.allFolders.map { it.serverId }).containsExactly("INBOX", "Work", "Work.A.B", "Shared")
+        assertThat(folderList.serverIds).containsExactlyInAnyOrder("Work", "Work.A", "Work.A.B", "Shared")
+        assertThat(folderList.parentServerIds).containsExactlyInAnyOrder("Work", "Work.A", "Shared")
     }
 
     @Test

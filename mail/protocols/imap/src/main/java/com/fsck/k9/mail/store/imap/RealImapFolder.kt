@@ -293,44 +293,48 @@ internal class RealImapFolder(
         require(newFolder is RealImapFolder) { "'newFolder' needs to be a RealImapFolder instance" }
 
         val escapedOldName = ImapUtility.encodeString(encodedName)
-        val escapedNewName = ImapUtility.encodeString(folderNameCodec.encode(newFolder.prefixedName))
+        val escapedNewName = ImapUtility.encodeString(newFolder.encodedName)
 
-        // Like create(), this works whether or not the folder is open.
+        // https://datatracker.ietf.org/doc/html/rfc3501#section-6.3.5
+        return executeFolderListCommand("RENAME $escapedOldName $escapedNewName")
+    }
+
+    @Throws(MessagingException::class)
+    override fun subscribe(): Boolean {
+        return executeFolderListCommand("SUBSCRIBE ${ImapUtility.encodeString(encodedName)}")
+    }
+
+    @Throws(MessagingException::class)
+    override fun unsubscribe(): Boolean {
+        return executeFolderListCommand("UNSUBSCRIBE ${ImapUtility.encodeString(encodedName)}")
+    }
+
+    /**
+     * Executes a command that, like CREATE, works whether or not the folder is open. Doesn't log the folder's name.
+     *
+     * @return `false` when the server refuses the command.
+     */
+    @Throws(MessagingException::class)
+    private fun executeFolderListCommand(command: String): Boolean {
         val connection = synchronized(this) {
             this.connection ?: connectionManager.getConnection()
         }
 
         return try {
-            // https://datatracker.ietf.org/doc/html/rfc3501#section-6.3.5
-            connection.executeSimpleCommand("RENAME $escapedOldName $escapedNewName")
-
-            // The server doesn't move the subscription. Without this the folder would disappear for accounts that show
-            // only subscribed folders.
-            connection.executeBestEffortCommand("SUBSCRIBE $escapedNewName")
-            connection.executeBestEffortCommand("UNSUBSCRIBE $escapedOldName")
-
+            connection.executeSimpleCommand(command)
             true
         } catch (_: NegativeImapResponseException) {
             // The exception's message contains the command, and so the folder names.
-            logger.error(tag = TAG) { "Server refused to rename a folder" }
+            logger.warn(tag = TAG) { "Server refused ${command.substringBefore(' ')}" }
             false
         } catch (ioe: IOException) {
-            throw ioExceptionHandler(connection, ioe)
+            connection.close()
+            close()
+            throw MessagingException("IO Error", ioe)
         } finally {
             if (this.connection == null) {
                 connectionManager.releaseConnection(connection)
             }
-        }
-    }
-
-    /** Executes a command whose failure, even a lost connection, must not undo what was done before it. */
-    private fun ImapConnection.executeBestEffortCommand(command: String) {
-        try {
-            executeSimpleCommand(command)
-        } catch (_: MessagingException) {
-            logger.warn(tag = TAG) { "Server refused to change a folder subscription" }
-        } catch (_: IOException) {
-            logger.warn(tag = TAG) { "Connection failed while changing a folder subscription" }
         }
     }
 

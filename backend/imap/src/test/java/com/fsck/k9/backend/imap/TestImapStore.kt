@@ -3,6 +3,7 @@ package com.fsck.k9.backend.imap
 import com.fsck.k9.mail.FolderType
 import com.fsck.k9.mail.store.imap.FolderListItem
 import com.fsck.k9.mail.store.imap.ImapFolder
+import com.fsck.k9.mail.store.imap.ImapFolderList
 import com.fsck.k9.mail.store.imap.ImapStore
 
 class TestImapStore : ImapStore {
@@ -41,6 +42,10 @@ class TestImapStore : ImapStore {
     }
 
     override fun checkSettings() {
+        throw UnsupportedOperationException("not implemented")
+    }
+
+    override fun getFolderList(): ImapFolderList {
         throw UnsupportedOperationException("not implemented")
     }
 

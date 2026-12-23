@@ -8,6 +8,7 @@ import assertk.assertions.isEmpty
 import assertk.assertions.isEqualTo
 import assertk.assertions.isFalse
 import assertk.assertions.isInstanceOf
+import assertk.assertions.isNotSameInstanceAs
 import assertk.assertions.isSameInstanceAs
 import assertk.assertions.isTrue
 import com.fsck.k9.mail.FolderType
@@ -163,6 +164,212 @@ class CommandRenameFolderTest {
     }
 
     @Test
+    fun `rename should move the subscription to the new name`() {
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+
+        testSubject.rename("Old", "New")
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "New")
+    }
+
+    @Test
+    fun `refresh should keep a renamed folder whose new name could not be subscribed`() {
+        for (onSubscribe in listOf({ false }, { throw MessagingException("connection lost") })) {
+            val imapStore = FakeRenamingImapStore().apply {
+                isSubscribedFoldersOnly = true
+                addFolders("Old")
+                this.onSubscribe = onSubscribe
+            }
+            val backendStorage = InMemoryBackendStorage(logger)
+            val refresh = { CommandRefreshFolderList(backendStorage, imapStore, logger).refreshFolderList() }
+            refresh()
+            val localFolder = backendStorage.getFolder("Old")
+            val testSubject = CommandRenameFolder(backendStorage, imapStore, logger)
+
+            val outcome = testSubject.rename("Old", "New")
+            repeat(2) { refresh() }
+
+            assertThat(outcome).isEqualTo(DONE)
+            assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "Old")
+            assertThat(backendStorage.getFolder("New")).isSameInstanceAs(localFolder)
+            assertThat(backendStorage.getFolderServerIds()).containsExactlyInAnyOrder("INBOX", "New")
+            assertThat(testSubject.canRename("New")).isTrue()
+        }
+    }
+
+    @Test
+    fun `refresh should subscribe to a renamed folder that could not be subscribed before`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+        imapStore.onSubscribe = { false }
+        testSubject.rename("Old", "New")
+        imapStore.onSubscribe = { true }
+
+        repeat(2) { refreshFolderList() }
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "New")
+        assertThat(backendStorage.getFolder("New")).isSameInstanceAs(localFolder)
+    }
+
+    @Test
+    fun `refresh should remove a renamed folder that was unsubscribed or deleted later`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old", "Old2")
+        val testSubject = createTestSubjectAfterRefresh()
+        testSubject.rename("Old", "Unsubscribed")
+        imapStore.onSubscribe = { false }
+        testSubject.rename("Old2", "Deleted")
+        imapStore.subscriptions -= "Unsubscribed"
+        imapStore.serverFolders.removeAll { it.serverId == "Deleted" }
+
+        refreshFolderList()
+
+        assertThat(backendStorage.getFolderServerIds()).containsExactly("INBOX")
+    }
+
+    @Test
+    fun `folder renamed twice without a subscription should be kept and subscribed later`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+        imapStore.onSubscribe = { false }
+        testSubject.rename("Old", "New")
+
+        val outcome = testSubject.rename("New", "Newer")
+        refreshFolderList()
+        imapStore.onSubscribe = { true }
+        refreshFolderList()
+
+        assertThat(outcome).isEqualTo(DONE)
+        assertThat(backendStorage.getFolder("Newer")).isSameInstanceAs(localFolder)
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "Newer")
+    }
+
+    @Test
+    fun `folder renamed back to its subscribed name should stay subscribed`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        imapStore.onSubscribe = { false }
+        testSubject.rename("Old", "New")
+        imapStore.onSubscribe = { true }
+
+        testSubject.rename("New", "Old")
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "Old")
+    }
+
+    @Test
+    fun `rename should reject a folder whose subfolder is hidden`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Work", "Work.Unsubscribed", "Office")
+        imapStore.subscriptions -= "Work.Unsubscribed"
+        imapStore.nonSelectableNames += "Office.NonSelectable"
+        val testSubject = createTestSubjectAfterRefresh()
+
+        for (serverId in listOf("Work", "Office")) {
+            assertRejected(testSubject.rename(serverId, "New"))
+            assertThat(testSubject.canRename(serverId)).isFalse()
+        }
+    }
+
+    @Test
+    fun `rename should reject the name of a hidden folder`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old", "Unsubscribed")
+        imapStore.subscriptions -= "Unsubscribed"
+        imapStore.nonSelectableNames += "NonSelectable"
+        val testSubject = createTestSubjectAfterRefresh()
+
+        assertRejected(testSubject.rename("Old", "Unsubscribed"))
+        assertRejected(testSubject.rename("Old", "NonSelectable"))
+    }
+
+    @Test
+    fun `rename whose answer was lost should succeed if the server renamed the folder`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+        imapStore.afterRename = { throw MessagingException("connection lost") }
+
+        val outcome = testSubject.rename("Old", "New")
+        refreshFolderList()
+
+        assertThat(outcome).isEqualTo(DONE)
+        assertThat(backendStorage.getFolder("New")).isSameInstanceAs(localFolder)
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "New")
+    }
+
+    @Test
+    fun `refresh should keep the local folder of a rename whose outcome was unknown`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+        loseConnectionAfterRename()
+
+        val outcome = testSubject.rename("Old", "New")
+        imapStore.beforeReadingFolders = {}
+        repeat(2) { refreshFolderList() }
+
+        assertThat(outcome).isEqualTo(Outcome.failure(Error.Failed("connection lost")))
+        assertThat(backendStorage.getFolder("New")).isSameInstanceAs(localFolder)
+        assertThat(backendStorage.getFolderServerIds()).containsExactlyInAnyOrder("INBOX", "New")
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "New")
+    }
+
+    @Test
+    fun `rename tried again after an unknown outcome should succeed`() {
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+        loseConnectionAfterRename()
+        testSubject.rename("Old", "New")
+        imapStore.beforeReadingFolders = {}
+
+        val outcome = testSubject.rename("Old", "New")
+
+        assertThat(outcome).isEqualTo(DONE)
+        assertThat(imapStore.renames).containsExactly("Old" to "New")
+        assertThat(backendStorage.getFolder("New")).isSameInstanceAs(localFolder)
+        assertThat(testSubject.canRename("New")).isTrue()
+    }
+
+    @Test
+    fun `refresh should keep the local folder if the server renames it after the connection was lost`() {
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+        imapStore.onRename = { throw MessagingException("timeout") }
+        testSubject.rename("Old", "New")
+        imapStore.renameOnServer("Old", "New")
+
+        refreshFolderList()
+
+        assertThat(backendStorage.getFolder("New")).isSameInstanceAs(localFolder)
+    }
+
+    @Test
+    fun `failed rename should not affect folders the server changes later`() {
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+        imapStore.onRename = { throw MessagingException("offline") }
+        testSubject.rename("Old", "New")
+        refreshFolderList()
+        imapStore.renameOnServer("Old", "New")
+
+        refreshFolderList()
+
+        assertThat(backendStorage.getFolder("New")).isNotSameInstanceAs(localFolder)
+    }
+
+    @Test
     fun `rename should replace a local folder that no longer exists on the server`() {
         imapStore.addFolders("Old", "New")
         val testSubject = createTestSubjectAfterRefresh()
@@ -237,6 +444,14 @@ class CommandRenameFolderTest {
     private fun createTestSubjectAfterRefresh(): CommandRenameFolder {
         refreshFolderList()
         return CommandRenameFolder(backendStorage, imapStore, logger)
+    }
+
+    /** The server renames the folder, but neither the answer nor the folder list arrives. */
+    private fun loseConnectionAfterRename() {
+        imapStore.afterRename = {
+            imapStore.beforeReadingFolders = { throw MessagingException("still offline") }
+            throw MessagingException("connection lost")
+        }
     }
 
     private fun refreshFolderList() {
