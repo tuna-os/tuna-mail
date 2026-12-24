@@ -414,6 +414,75 @@ class CommandRenameFolderTest {
     }
 
     @Test
+    fun `refresh should not subscribe again if the server refuses because the new name is already subscribed`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        var isFirstCall = true
+        imapStore.onSubscribe = {
+            if (isFirstCall) {
+                isFirstCall = false
+                imapStore.subscriptions += "New"
+                throw MessagingException("connection lost")
+            }
+            false
+        }
+        testSubject.rename("Old", "New")
+
+        repeat(2) { refreshFolderList() }
+        val subscriptionsAfterRename = imapStore.subscriptions.toSet()
+        imapStore.subscriptions -= "New"
+        refreshFolderList()
+
+        assertThat(subscriptionsAfterRename).containsExactlyInAnyOrder("INBOX", "New")
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX")
+        assertThat(backendStorage.getFolderServerIds()).containsExactly("INBOX")
+    }
+
+    @Test
+    fun `refresh should keep a folder renamed twice if the app was stopped while completing the second rename`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        val localFolder = backendStorage.getFolder("Old")
+        imapStore.onSubscribe = { false }
+        testSubject.rename("Old", "New")
+        testSubject.rename("New", "Newer")
+        // As if the app had been stopped just before it forgot the started rename.
+        backendStorage.setExtraString("imapStartedFolderRename", "New\tNewer\tfalse")
+
+        refreshFolderList()
+        val localFolderAfterInterruption = backendStorage.getFolder("Newer")
+        imapStore.onSubscribe = { true }
+        refreshFolderList()
+
+        assertThat(localFolderAfterInterruption).isSameInstanceAs(localFolder)
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "Newer")
+    }
+
+    @Test
+    fun `folder renamed twice should not leave a subscription whose answer was lost`() {
+        imapStore.isSubscribedFoldersOnly = true
+        imapStore.addFolders("Old")
+        val testSubject = createTestSubjectAfterRefresh()
+        imapStore.onSubscribe = {
+            imapStore.subscriptions += "New"
+            throw MessagingException("connection lost")
+        }
+        testSubject.rename("Old", "New")
+        // The second rename first tries to subscribe to "New" again.
+        imapStore.onSubscribe = {
+            imapStore.onSubscribe = { true }
+            throw MessagingException("connection lost")
+        }
+
+        testSubject.rename("New", "Newer")
+        refreshFolderList()
+
+        assertThat(imapStore.subscriptions).containsExactlyInAnyOrder("INBOX", "Newer")
+    }
+
+    @Test
     fun `folder renamed back to its subscribed name should stay subscribed`() {
         imapStore.isSubscribedFoldersOnly = true
         imapStore.addFolders("Old")

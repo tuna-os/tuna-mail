@@ -90,22 +90,37 @@ internal class UnsettledRenames(
             }
         }
 
-        // If the old name wasn't subscribed yet either, the subscription is still with the name before that.
-        val (previousRenames, otherRenames) = unsubscribedRenames
-            .filter { it.newServerId != rename.newServerId }
-            .partition { it.newServerId == rename.oldServerId }
-        val subscribedServerId = previousRenames.firstOrNull()?.oldServerId
-            ?: rename.oldServerId.takeIf { wasSubscribed }
+        // An entry for the new name can only come from an earlier run that was interrupted, so it is complete: settle()
+        // runs before every new rename and drops entries whose new folder isn't on the server, and a rename to a name
+        // that is on the server is rejected.
+        if (unsubscribedRenames.none { it.newServerId == rename.newServerId }) {
+            replacePreviousRenames(rename, wasSubscribed)
+        }
+        startedRename = null
+    }
+
+    /** Remembers which names to subscribe to and to unsubscribe from if the folder was renamed before, too. */
+    private fun replacePreviousRenames(rename: FolderRename, wasSubscribed: Boolean) {
+        val (previousRenames, otherRenames) = unsubscribedRenames.partition { it.newServerId == rename.oldServerId }
+        val previousServerIds = previousRenames.map { it.oldServerId }
+        val subscribedServerId = if (wasSubscribed) {
+            // Written first, so that no old name is forgotten if the app is stopped in between.
+            oldNamesToUnsubscribe = (oldNamesToUnsubscribe + previousServerIds).distinct()
+            rename.oldServerId
+        } else {
+            // If the old name wasn't subscribed yet either, the subscription is still with the name before that.
+            previousServerIds.firstOrNull()
+        }
         unsubscribedRenames = otherRenames +
             listOfNotNull(subscribedServerId?.let { FolderRename(it, rename.newServerId) })
-        startedRename = null
     }
 
     /**
      * Subscribes to the new names and then unsubscribes from the old ones. The server doesn't do so by itself, and
      * without it the folder would disappear for accounts that show only subscribed folders. What fails is tried again
      * with the next folder list. The two are tried again independently, so that a new name which was subscribed once is
-     * never subscribed again only because the old one can't be unsubscribed.
+     * never subscribed again only because the old one can't be unsubscribed. A command the server refuses counts as
+     * done if the server already has the wanted state.
      */
     fun moveSubscriptions(folderList: NormalizedFolderList) {
         subscribeNewNames(folderList)
@@ -118,7 +133,7 @@ internal class UnsettledRenames(
 
         val (remainingRenames, finishedRenames) = renames.partition { rename ->
             val isFolderPresent = folderList.findFolder(rename.newServerId) != null
-            isFolderPresent && !isAccepted(rename.newServerId) { subscribe() }
+            isFolderPresent && !isAccepted(rename.newServerId) { subscribe() || isSubscribed() }
         }
         // In this order, so that no old name is forgotten if the app is stopped in between.
         oldNamesToUnsubscribe = (oldNamesToUnsubscribe + finishedRenames.map { it.oldServerId }).distinct()
