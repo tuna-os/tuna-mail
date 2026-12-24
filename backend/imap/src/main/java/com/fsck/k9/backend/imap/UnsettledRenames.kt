@@ -27,8 +27,9 @@ internal data class StartedRename(val rename: FolderRename, val wasSubscribed: B
 /**
  * Renames the server may not have finished: those whose outcome is unknown because the answer got lost, and those
  * whose new name isn't subscribed yet although the old one was. A folder list refresh must not take such a folder for
- * a removed one, as that would discard the local folder. Old names that still have to be unsubscribed are kept
- * separately, as they don't affect which folders are shown. All of this is in the store, so it survives a restart.
+ * a removed one, as that would discard the local folder. Old names that still have to be unsubscribed, including those
+ * of deleted folders, are kept separately, as they don't affect which folders are shown. All of this is in the store,
+ * so it survives a restart.
  */
 internal class UnsettledRenames(
     private val backendStorage: BackendStorage,
@@ -52,7 +53,7 @@ internal class UnsettledRenames(
         get() = readRenames(EXTRA_UNSUBSCRIBED_RENAMES)
         set(value) = writeRenames(EXTRA_UNSUBSCRIBED_RENAMES, value)
 
-    /** Server ids from before a rename whose subscription may still exist. */
+    /** Server ids from before a rename, or of deleted folders, whose subscription may still exist. */
     private var oldNamesToUnsubscribe: List<String>
         get() = backendStorage.getExtraString(EXTRA_OLD_NAMES_TO_UNSUBSCRIBE).orEmpty()
             .split(RENAME_SEPARATOR)
@@ -125,6 +126,14 @@ internal class UnsettledRenames(
     fun moveSubscriptions(folderList: NormalizedFolderList) {
         subscribeNewNames(folderList)
         unsubscribeOldNames(folderList)
+    }
+
+    /**
+     * Call this when the server has deleted the folder, and [settle] with a later folder list afterwards. Deleting a
+     * folder doesn't remove its subscription.
+     */
+    fun unsubscribeDeletedFolder(serverId: String) {
+        oldNamesToUnsubscribe = (oldNamesToUnsubscribe + serverId).distinct()
     }
 
     private fun subscribeNewNames(folderList: NormalizedFolderList) {

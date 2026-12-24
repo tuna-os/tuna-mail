@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import net.thunderbird.backend.api.folder.RemoteFolderChangeOutcome
+import net.thunderbird.backend.api.folder.RemoteFolderDeleter
 import net.thunderbird.backend.api.folder.RemoteFolderRenamer
 import net.thunderbird.components.core.logging.Logger
 import net.thunderbird.components.core.outcome.Outcome
@@ -35,13 +36,14 @@ class ImapBackend(
     private val smtpTransport: SmtpTransport,
     private val logger: Logger,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) : Backend, RemoteFolderRenamer {
-    /** Held while reading the folder list and storing it, so a list read before a rename isn't stored after it. */
+) : Backend, RemoteFolderRenamer, RemoteFolderDeleter {
+    /** Held while reading the folder list and storing it, so a list read before a change isn't stored after it. */
     private val folderListLock = Any()
 
     private val imapSync = ImapSync(accountId, backendStorage, imapStore, logger)
     private val commandRefreshFolderList = CommandRefreshFolderList(backendStorage, imapStore, logger)
     private val commandRenameFolder = CommandRenameFolder(backendStorage, imapStore, logger)
+    private val commandDeleteFolder = CommandDeleteFolder(backendStorage, imapStore, logger)
     private val commandSetFlag = CommandSetFlag(imapStore)
     private val commandMarkAllAsRead = CommandMarkAllAsRead(imapStore)
     private val commandExpunge = CommandExpunge(imapStore, logger)
@@ -83,6 +85,18 @@ class ImapBackend(
     ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = withContext(ioDispatcher) {
         synchronized(folderListLock) {
             commandRenameFolder.rename(folderServerId, newName)
+        }
+    }
+
+    override fun canDelete(folderServerId: String): Boolean {
+        return commandDeleteFolder.canDelete(folderServerId)
+    }
+
+    override suspend fun delete(
+        folderServerId: String,
+    ): Outcome<RemoteFolderChangeOutcome.Success, RemoteFolderChangeOutcome.Error> = withContext(ioDispatcher) {
+        synchronized(folderListLock) {
+            commandDeleteFolder.delete(folderServerId)
         }
     }
 

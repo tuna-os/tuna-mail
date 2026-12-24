@@ -137,6 +137,14 @@ internal open class TestImapFolder(
         throw UnsupportedOperationException("not implemented")
     }
 
+    override fun delete(): Boolean {
+        throw UnsupportedOperationException("not implemented")
+    }
+
+    override fun fetchMessageCount(): Int {
+        throw UnsupportedOperationException("not implemented")
+    }
+
     override fun isSubscribed(): Boolean {
         throw UnsupportedOperationException("not implemented")
     }

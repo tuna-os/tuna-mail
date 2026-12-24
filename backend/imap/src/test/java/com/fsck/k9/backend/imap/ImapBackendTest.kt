@@ -2,6 +2,7 @@ package com.fsck.k9.backend.imap
 
 import app.k9mail.backend.testing.InMemoryBackendStorage
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.containsExactlyInAnyOrder
 import assertk.assertions.isEqualTo
 import assertk.assertions.isSameInstanceAs
@@ -67,6 +68,28 @@ class ImapBackendTest {
 
         assertThat(backendStorage.getFolder("Work.New")).isSameInstanceAs(localFolder)
         assertThat(backendStorage.getFolderServerIds()).containsExactlyInAnyOrder("INBOX", "Work", "Work.New")
+    }
+
+    @Test
+    fun `canDelete after a refresh should not use the network`() {
+        createBackend().refreshFolderList()
+        imapStore.isOffline = true
+        val testSubject = createBackend()
+
+        val deletableServerIds = listOf("INBOX", "Work", "Work.Old", "Unknown").filter { testSubject.canDelete(it) }
+
+        assertThat(deletableServerIds).containsExactly("Work.Old")
+    }
+
+    @Test
+    fun `delete should remove an empty folder`() = runTest {
+        val testSubject = createBackend()
+        testSubject.refreshFolderList()
+
+        val outcome = testSubject.delete("Work.Old")
+
+        assertThat(outcome).isEqualTo(Outcome.success(RemoteFolderChangeOutcome.Success.Done))
+        assertThat(backendStorage.getFolderServerIds()).containsExactlyInAnyOrder("INBOX", "Work")
     }
 
     private fun createBackend() = ImapBackend(
