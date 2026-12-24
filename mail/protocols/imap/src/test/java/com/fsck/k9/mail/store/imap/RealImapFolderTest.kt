@@ -55,6 +55,7 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.doThrow
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
@@ -332,6 +333,111 @@ class RealImapFolderTest {
             testSubject.rename(createFolder("New"))
         }.isInstanceOf<MessagingException>()
             .cause().isNotNull().isInstanceOf<IOException>()
+    }
+
+    @Test
+    fun `delete() should issue DELETE command for the encoded name with the configured prefix`() {
+        val imapStore = FakeInternalImapStore(config = imapStoreConfig, imapPrefix = "INBOX", pathDelimiter = ".")
+        val testSubject = createFolder("""ü"b""", internalImapStore = imapStore)
+
+        val success = testSubject.delete()
+
+        assertThat(success).isTrue()
+        assertCommandIssued("""DELETE "INBOX.&APw-\"b"""")
+    }
+
+    @Test
+    fun `delete() refused by the server should return false`() {
+        val testSubject = createFolder("Old")
+        doThrow(NegativeImapResponseException::class)
+            .whenever(imapConnection).executeSimpleCommand("""DELETE "Old"""")
+
+        val success = testSubject.delete()
+
+        assertThat(success).isFalse()
+    }
+
+    @Test
+    fun `delete() with IOException should throw MessagingException`() {
+        val testSubject = createFolder("Old")
+        doThrow(IOException::class).whenever(imapConnection).executeSimpleCommand("""DELETE "Old"""")
+
+        assertFailure {
+            testSubject.delete()
+        }.isInstanceOf<MessagingException>()
+            .cause().isNotNull().isInstanceOf<IOException>()
+    }
+
+    @Test
+    fun `fetchMessageCount() should issue NOOP and STATUS and return the number of messages`() {
+        val imapStore = FakeInternalImapStore(config = imapStoreConfig, imapPrefix = "INBOX", pathDelimiter = ".")
+        val testSubject = createFolder("über", internalImapStore = imapStore)
+        whenever(imapConnection.executeSimpleCommand("""STATUS "INBOX.&APw-ber" (MESSAGES)""")).thenReturn(
+            listOf(
+                createImapResponse("""* STATUS "INBOX.&APw-ber" (MESSAGES 23)"""),
+                createImapResponse("5 OK Success"),
+            ),
+        )
+
+        val messageCount = testSubject.fetchMessageCount()
+
+        assertThat(messageCount).isEqualTo(23)
+        inOrder(imapConnection) {
+            verify(imapConnection).executeSimpleCommand("NOOP")
+            verify(imapConnection).executeSimpleCommand("""STATUS "INBOX.&APw-ber" (MESSAGES)""")
+        }
+    }
+
+    @Test
+    fun `fetchMessageCount() of an empty folder should return 0`() {
+        val testSubject = createFolder("Old")
+        setupStatusResponses("* STATUS Old (UIDNEXT 5 MESSAGES 0)")
+
+        val messageCount = testSubject.fetchMessageCount()
+
+        assertThat(messageCount).isEqualTo(0)
+    }
+
+    @Test
+    fun `fetchMessageCount() without a readable answer for the folder should throw MessagingException`() {
+        val testSubject = createFolder("Old")
+        val unreadableResponses = listOf(
+            "* 0 EXISTS",
+            """* STATUS "Other" (MESSAGES 0)""",
+            """* STATUS "Old" ()""",
+            """* STATUS "Old" (MESSAGES)""",
+            """* STATUS "Old" (UIDNEXT 0)""",
+            """* STATUS "Old" (MESSAGES NIL)""",
+            """* STATUS "Old" (MESSAGES -1)""",
+            """* STATUS "Old" (MESSAGES (0))""",
+            """* STATUS "Old"""",
+            """* STATUS "&" (MESSAGES 0)""",
+        )
+
+        for (response in unreadableResponses) {
+            setupStatusResponses(response)
+
+            assertFailure {
+                testSubject.fetchMessageCount()
+            }.isInstanceOf<MessagingException>()
+                .hasMessage("The server's answer does not tell how many messages the folder contains")
+        }
+    }
+
+    @Test
+    fun `fetchMessageCount() refused by the server should throw MessagingException without the folder name`() {
+        for (refusedCommand in listOf("NOOP", """STATUS "Old" (MESSAGES)""")) {
+            val connection = mock<ImapConnection>()
+            val testSubject = createFolder("Old", connectionManager = TestConnectionManager(connection))
+            doThrow(NegativeImapResponseException::class).whenever(connection).executeSimpleCommand(refusedCommand)
+
+            assertFailure {
+                testSubject.fetchMessageCount()
+            }.isInstanceOf<MessagingException>().all {
+                hasMessage("The server did not tell how many messages the folder contains")
+                cause().isNull()
+            }
+        }
     }
 
     @Test
@@ -1938,6 +2044,11 @@ class RealImapFolderTest {
     private fun setupSearchResponses(vararg responses: String) {
         val imapResponses = responses.map { createImapResponse(it) }
         whenever(imapConnection.executeSimpleCommand(startsWith("SEARCH"))).thenReturn(imapResponses)
+    }
+
+    private fun setupStatusResponses(vararg responses: String) {
+        val imapResponses = (responses.toList() + "5 OK Success").map { createImapResponse(it) }
+        whenever(imapConnection.executeSimpleCommand(startsWith("STATUS"))).thenReturn(imapResponses)
     }
 
     @Suppress("SameParameterValue")

@@ -56,7 +56,8 @@ interface RemoteFolderDeleter {
 
     /**
      * Deletes the folder with the server id [folderServerId], as the provider's own apps do (a provider may keep
-     * the folder's mail, or move it to Trash). System folders cannot be deleted.
+     * the folder's mail, or move it to Trash). System folders cannot be deleted. A provider may also refuse a folder
+     * that is not empty or has subfolders.
      */
     suspend fun delete(
         folderServerId: String,
@@ -78,7 +79,7 @@ sealed interface RemoteFolderChangeOutcome {
         /** The server has no folder with that id. */
         data object NotFound : Error
 
-        /** The folder is a system folder, or the name is not a valid single folder name. */
+        /** The backend doesn't allow this change, e.g. for a system folder or an invalid folder name. */
         data class Rejected(val reason: String) : Error
 
         /** The server refused or the call failed. */

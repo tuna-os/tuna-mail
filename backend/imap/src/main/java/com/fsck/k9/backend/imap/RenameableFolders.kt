@@ -17,8 +17,9 @@ private const val LIST_SEPARATOR = "\n"
 private val GMAIL_PREFIXES = listOf("[Gmail]/", "[Google Mail]/")
 
 /**
- * The server ids of the folders that can be renamed and the server's hierarchy delimiter, as of the last folder list
- * read from the server. Kept in the store, so they are known without asking the server, also after a restart.
+ * The server ids of the folders that can be renamed, or deleted if they are empty, and the server's hierarchy
+ * delimiter, as of the last folder list read from the server. Kept in the store, so they are known without asking the
+ * server, also after a restart.
  */
 internal class RenameableFolders(private val backendStorage: BackendStorage) {
     /** Empty if the server's folders have no hierarchy. */
@@ -46,6 +47,7 @@ internal data class NormalizedFolderList(
     val delimiter: FolderPathDelimiter?,
     private val prefix: String?,
 ) {
+    /** Whether the folder can be renamed. Only such folders can be deleted, too, provided they are empty. */
     fun isRenameable(folder: FolderListItem): Boolean {
         val serverId = folder.serverId
         return folder.type == FolderType.REGULAR &&
@@ -76,6 +78,13 @@ internal data class NormalizedFolderList(
             serverIds = serverIds - rename.oldServerId + rename.newServerId,
         )
     }
+
+    /** The list after the folder was deleted on the server. Its parent still counts as a folder with subfolders. */
+    fun withoutFolder(serverId: String): NormalizedFolderList = copy(
+        folders = folders.filterNot { it.serverId == serverId },
+        allFolders = allFolders.filterNot { it.serverId == serverId },
+        serverIds = serverIds - serverId,
+    )
 
     private fun isInbox(serverId: String) = serverId.equals("INBOX", ignoreCase = true)
 

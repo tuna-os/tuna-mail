@@ -114,6 +114,27 @@ interface ImapFolder {
     fun rename(newFolder: ImapFolder): Boolean
 
     /**
+     * Deletes this folder on the IMAP server. This permanently erases the messages in it, so check that there are none
+     * with [fetchMessageCount] first. The subscription stays, see [unsubscribe].
+     *
+     * @return `false` when the server refuses to delete the folder.
+     * @throws MessagingException when there is no answer, e.g. because of a connection error. The server may have
+     *   deleted the folder nevertheless.
+     */
+    @Throws(MessagingException::class)
+    fun delete(): Boolean
+
+    /**
+     * Asks the IMAP server for the current number of messages in this folder, including those flagged as deleted.
+     * Unlike [messageCount] this works without opening the folder.
+     *
+     * @throws MessagingException when the number is unknown, because the server refuses to tell, its answer can't be
+     *   read or there is no answer, e.g. because of a connection error.
+     */
+    @Throws(MessagingException::class)
+    fun fetchMessageCount(): Int
+
+    /**
      * Asks the IMAP server whether this folder is subscribed.
      *
      * @throws MessagingException when this is unknown, because the server refuses to tell or there is no answer, e.g.

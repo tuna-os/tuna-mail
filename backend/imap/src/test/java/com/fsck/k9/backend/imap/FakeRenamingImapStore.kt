@@ -6,7 +6,7 @@ import com.fsck.k9.mail.store.imap.ImapFolder
 import com.fsck.k9.mail.store.imap.ImapFolderList
 import com.fsck.k9.mail.store.imap.ImapStore
 
-/** A server whose folders can be listed and renamed. Always has an inbox, like the real store's folder list. */
+/** A server whose folders can be listed, renamed and deleted. Always has an inbox, like the real store's list. */
 internal class FakeRenamingImapStore : ImapStore {
     override var combinedPrefix: String? = null
     var delimiter: String? = "."
@@ -18,6 +18,15 @@ internal class FakeRenamingImapStore : ImapStore {
 
     /** Called after the server renamed a folder, before the answer arrives. */
     var afterRename: () -> Unit = {}
+
+    /** Called before the server deletes a folder. Return `false` to refuse. */
+    var onDelete: () -> Boolean = { true }
+
+    /** Called after the server deleted a folder, before the answer arrives. */
+    var afterDelete: () -> Unit = {}
+
+    /** Called before the server tells how many messages a folder contains. */
+    var beforeReadingMessageCount: () -> Unit = {}
 
     /** Called before the server tells whether a folder is subscribed. */
     var beforeReadingSubscription: () -> Unit = {}
@@ -39,6 +48,12 @@ internal class FakeRenamingImapStore : ImapStore {
     val nonSelectableNames = mutableListOf<String>()
     val subscriptions = mutableSetOf("INBOX")
     val renames = mutableListOf<Pair<String, String>>()
+
+    /** The server ids of all DELETE commands, including refused ones. */
+    val deleteCommands = mutableListOf<String>()
+
+    /** The number of messages by server id, for folders that aren't empty. */
+    val messageCounts = mutableMapOf<String, Int>()
 
     fun addFolders(vararg serverIds: String) {
         serverFolders += serverIds.map { serverId ->
@@ -73,6 +88,21 @@ internal class FakeRenamingImapStore : ImapStore {
                 afterRename()
             }
             return isRenamed
+        }
+
+        override fun fetchMessageCount(): Int {
+            beforeReadingMessageCount()
+            return messageCounts[withPrefix(serverId)] ?: 0
+        }
+
+        override fun delete(): Boolean {
+            deleteCommands += serverId
+            val isDeleted = onDelete()
+            if (isDeleted) {
+                serverFolders.removeAll { it.serverId == withPrefix(serverId) }
+                afterDelete()
+            }
+            return isDeleted
         }
 
         override fun isSubscribed(): Boolean {

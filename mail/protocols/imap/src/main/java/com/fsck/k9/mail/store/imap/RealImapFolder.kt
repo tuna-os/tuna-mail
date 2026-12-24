@@ -300,6 +300,25 @@ internal class RealImapFolder(
     }
 
     @Throws(MessagingException::class)
+    override fun delete(): Boolean {
+        // https://datatracker.ietf.org/doc/html/rfc3501#section-6.3.4
+        return executeFolderListCommand("DELETE ${ImapUtility.encodeString(encodedName)}") != null
+    }
+
+    @Throws(MessagingException::class)
+    override fun fetchMessageCount(): Int {
+        val name = prefixedName
+        val escapedName = ImapUtility.encodeString(folderNameCodec.encode(name))
+
+        // NOOP makes the server look for new messages, in case this connection still has the folder selected.
+        val responses = executeFolderListCommand(Commands.NOOP, "STATUS $escapedName (MESSAGES)")
+            ?: throw MessagingException("The server did not tell how many messages the folder contains")
+
+        return StatusResponse.parse(responses, folderNameCodec).lastOrNull { it.name == name }?.messageCount
+            ?: throw MessagingException("The server's answer does not tell how many messages the folder contains")
+    }
+
+    @Throws(MessagingException::class)
     override fun isSubscribed(): Boolean {
         val name = prefixedName
         val escapedName = ImapUtility.encodeString(folderNameCodec.encode(name))
@@ -321,21 +340,22 @@ internal class RealImapFolder(
     }
 
     /**
-     * Executes a command that, like CREATE, works whether or not the folder is open. Doesn't log the folder's name.
+     * Executes commands that, like CREATE, work whether or not the folder is open. All of them use the same connection.
+     * Doesn't log the folder's name.
      *
-     * @return the responses, or `null` when the server refuses the command.
+     * @return the responses to the last command, or `null` when the server refuses one of the commands.
      */
     @Throws(MessagingException::class)
-    private fun executeFolderListCommand(command: String): List<ImapResponse>? {
+    private fun executeFolderListCommand(vararg commands: String): List<ImapResponse>? {
         val connection = synchronized(this) {
             this.connection ?: connectionManager.getConnection()
         }
 
         return try {
-            connection.executeSimpleCommand(command)
+            commands.map { connection.executeSimpleCommand(it) }.last()
         } catch (_: NegativeImapResponseException) {
             // The exception's message contains the command, and so the folder names.
-            logger.warn(tag = TAG) { "Server refused ${command.substringBefore(' ')}" }
+            logger.warn(tag = TAG) { "Server refused ${commands.joinToString { it.substringBefore(' ') }}" }
             null
         } catch (ioe: IOException) {
             connection.close()
