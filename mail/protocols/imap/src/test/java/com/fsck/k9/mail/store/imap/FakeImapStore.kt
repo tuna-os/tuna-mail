@@ -25,6 +25,10 @@ class FakeImapStore : ImapStore {
         return getFoldersAction()
     }
 
+    override fun getFolderList(): ImapFolderList {
+        throw UnsupportedOperationException("not implemented")
+    }
+
     override fun closeAllConnections() {
         openConnectionCount = 0
     }

@@ -275,6 +275,145 @@ class RealImapFolderTest {
     }
 
     @Test
+    fun `rename() should issue RENAME command`() {
+        val testSubject = createFolder("Work.Old")
+
+        val success = testSubject.rename(createFolder("Work.New"))
+
+        assertThat(success).isTrue()
+        assertCommandIssued("""RENAME "Work.Old" "Work.New"""")
+    }
+
+    @Test
+    fun `rename() should encode non-ASCII names`() {
+        val testSubject = createFolder("über")
+
+        testSubject.rename(createFolder("Größe"))
+
+        assertCommandIssued("""RENAME "&APw-ber" "Gr&APYA3w-e"""")
+    }
+
+    @Test
+    fun `rename() should escape names that need quoting`() {
+        val testSubject = createFolder("""a"b""")
+
+        testSubject.rename(createFolder("""c\d e"""))
+
+        assertCommandIssued("""RENAME "a\"b" "c\\d e"""")
+    }
+
+    @Test
+    fun `rename() should add the configured prefix to both names`() {
+        val imapStore = FakeInternalImapStore(config = imapStoreConfig, imapPrefix = "INBOX", pathDelimiter = ".")
+        val testSubject = createFolder("Old", internalImapStore = imapStore)
+
+        testSubject.rename(createFolder("New", internalImapStore = imapStore))
+
+        assertCommandIssued("""RENAME "INBOX.Old" "INBOX.New"""")
+    }
+
+    @Test
+    fun `rename() refused by the server should return false`() {
+        val testSubject = createFolder("Old")
+        doThrow(NegativeImapResponseException::class)
+            .whenever(imapConnection).executeSimpleCommand("""RENAME "Old" "New"""")
+
+        val success = testSubject.rename(createFolder("New"))
+
+        assertThat(success).isFalse()
+    }
+
+    @Test
+    fun `rename() with IOException should throw MessagingException`() {
+        val testSubject = createFolder("Old")
+        doThrow(IOException::class).whenever(imapConnection).executeSimpleCommand("""RENAME "Old" "New"""")
+
+        assertFailure {
+            testSubject.rename(createFolder("New"))
+        }.isInstanceOf<MessagingException>()
+            .cause().isNotNull().isInstanceOf<IOException>()
+    }
+
+    @Test
+    fun `subscribe() and unsubscribe() should use the encoded name with the configured prefix`() {
+        val imapStore = FakeInternalImapStore(config = imapStoreConfig, imapPrefix = "INBOX", pathDelimiter = ".")
+        val testSubject = createFolder("über", internalImapStore = imapStore)
+
+        val isSubscribed = testSubject.subscribe()
+        val isUnsubscribed = testSubject.unsubscribe()
+
+        assertThat(isSubscribed).isTrue()
+        assertThat(isUnsubscribed).isTrue()
+        assertCommandIssued("""SUBSCRIBE "INBOX.&APw-ber"""")
+        assertCommandIssued("""UNSUBSCRIBE "INBOX.&APw-ber"""")
+    }
+
+    @Test
+    fun `isSubscribed() should ask for the encoded name with the configured prefix`() {
+        val imapStore = FakeInternalImapStore(config = imapStoreConfig, imapPrefix = "INBOX", pathDelimiter = ".")
+        val testSubject = createFolder("über", internalImapStore = imapStore)
+        whenever(imapConnection.executeSimpleCommand("""LSUB "" "INBOX.&APw-ber"""")).thenReturn(
+            listOf(createImapResponse("""* LSUB () "." "INBOX.&APw-ber""""), createImapResponse("5 OK Success")),
+        )
+
+        val isSubscribed = testSubject.isSubscribed()
+
+        assertThat(isSubscribed).isTrue()
+    }
+
+    @Test
+    fun `isSubscribed() should ignore other folders and names that can't be selected`() {
+        val testSubject = createFolder("Old*")
+        whenever(imapConnection.executeSimpleCommand("""LSUB "" "Old*"""")).thenReturn(
+            listOf(
+                createImapResponse("""* LSUB () "." "Older""""),
+                createImapResponse("""* LSUB (\Noselect) "." "Old*""""),
+                createImapResponse("5 OK Success"),
+            ),
+        )
+
+        val isSubscribed = testSubject.isSubscribed()
+
+        assertThat(isSubscribed).isFalse()
+    }
+
+    @Test
+    fun `isSubscribed() refused by the server should throw MessagingException without the folder name`() {
+        val testSubject = createFolder("Old")
+        doThrow(NegativeImapResponseException::class)
+            .whenever(imapConnection).executeSimpleCommand("""LSUB "" "Old"""")
+
+        assertFailure {
+            testSubject.isSubscribed()
+        }.isInstanceOf<MessagingException>().all {
+            hasMessage("The server did not tell whether the folder is subscribed")
+            cause().isNull()
+        }
+    }
+
+    @Test
+    fun `subscribe() refused by the server should return false`() {
+        val testSubject = createFolder("New")
+        doThrow(NegativeImapResponseException::class)
+            .whenever(imapConnection).executeSimpleCommand("""SUBSCRIBE "New"""")
+
+        val success = testSubject.subscribe()
+
+        assertThat(success).isFalse()
+    }
+
+    @Test
+    fun `subscribe() with IOException should throw MessagingException and close the connection`() {
+        val testSubject = createFolder("New")
+        doThrow(IOException::class).whenever(imapConnection).executeSimpleCommand("""SUBSCRIBE "New"""")
+
+        assertFailure {
+            testSubject.subscribe()
+        }.isInstanceOf<MessagingException>()
+        verify(imapConnection).close()
+    }
+
+    @Test
     fun copyMessages_withEmptyMessageList_shouldReturnNull() {
         val sourceFolder = createFolder("Source")
         val destinationFolder = createFolder("Destination")

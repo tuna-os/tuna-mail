@@ -59,6 +59,33 @@ feature/account/settings/impl/src/test/kotlin/net/thunderbird/feature/account/se
 feature/account/settings/impl/src/test/kotlin/net/thunderbird/feature/account/settings/impl/ui/general/GeneralSettingsBuilderTest.kt
 feature/account/settings/impl/src/test/kotlin/net/thunderbird/feature/account/settings/impl/ui/general/GeneralSettingsScreenKtTest.kt
 feature/launcher/src/main/kotlin/app/k9mail/feature/launcher/navigation/FeatureLauncherNavHost.kt
+# - Renaming IMAP folders (#55): the RENAME, LSUB and SUBSCRIBE commands, a folder list that includes what subscriptions
+#   hide, and their test doubles.
+mail/protocols/imap/src/main/java/com/fsck/k9/mail/store/imap/ImapFolder.kt
+mail/protocols/imap/src/main/java/com/fsck/k9/mail/store/imap/ImapStore.kt
+mail/protocols/imap/src/main/java/com/fsck/k9/mail/store/imap/RealImapFolder.kt
+mail/protocols/imap/src/main/java/com/fsck/k9/mail/store/imap/RealImapStore.kt
+mail/protocols/imap/src/test/java/com/fsck/k9/mail/store/imap/FakeImapStore.kt
+mail/protocols/imap/src/test/java/com/fsck/k9/mail/store/imap/RealImapFolderTest.kt
+mail/protocols/imap/src/test/java/com/fsck/k9/mail/store/imap/RealImapStoreTest.kt
+mail/protocols/imap/src/test/java/com/fsck/k9/mail/store/imap/TestImapFolder.kt
+mail/protocols/imap/src/test/java/com/fsck/k9/mail/store/imap/TestImapStore.kt
+#   ImapBackend implements RemoteFolderRenamer, and a folder list refresh stores which folders can be renamed.
+backend/imap/src/main/java/com/fsck/k9/backend/imap/CommandRefreshFolderList.kt
+backend/imap/src/main/java/com/fsck/k9/backend/imap/ImapBackend.kt
+backend/imap/src/test/java/com/fsck/k9/backend/imap/TestImapFolder.kt
+backend/imap/src/test/java/com/fsck/k9/backend/imap/TestImapStore.kt
+backend/imap/src/test/kotlin/net/thunderbird/backend/imap/ImapRemoteFolderCreatorTest.kt
+#   An IMAP folder's server id is its path, so the store can change the id in place and keep the folder's mail.
+backend/api/src/main/java/com/fsck/k9/backend/api/BackendStorage.kt
+backend/testing/src/main/java/app/k9mail/backend/testing/InMemoryBackendStorage.kt
+feature/mail/message/list/internal/src/test/kotlin/net/thunderbird/feature/mail/message/list/internal/fakes/FakeBackendFolderUpdater.kt
+legacy/core/src/main/java/com/fsck/k9/mailstore/K9BackendStorage.kt
+legacy/mailstore/src/main/java/app/k9mail/legacy/mailstore/ListenableMessageStore.kt
+legacy/mailstore/src/main/java/app/k9mail/legacy/mailstore/MessageStore.kt
+legacy/storage/src/main/java/com/fsck/k9/storage/messages/K9MessageStore.kt
+legacy/storage/src/main/java/com/fsck/k9/storage/messages/UpdateFolderOperations.kt
+legacy/storage/src/test/java/com/fsck/k9/storage/messages/UpdateFolderOperationsTest.kt
 # - SteppedSearch (a new file in backend/api/src/main/java/net/thunderbird/backend/api/search): backends whose
 #   server search is a scan the server resumes from a cursor run one step at a time, so remote search shows what
 #   it found and lets the user search further, instead of holding the list until the whole folder is searched.
@@ -135,3 +162,6 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 
 # Runs the CI rerun classifier's tests (scripts/ci/rerun, ci-rerun.yml) with the other Python script tests.
 scripts/test_python_scripts.sh
+
+# Longer retries when Maven Central rate-limits the runners (HTTP 429), seen on the pull request for #55.
+.github/ci-gradle.properties

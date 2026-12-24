@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteDatabase
 import app.k9mail.legacy.mailstore.MoreMessages
 import assertk.assertFailure
 import assertk.assertThat
+import assertk.assertions.containsExactly
 import assertk.assertions.isEqualTo
 import assertk.assertions.isInstanceOf
 import assertk.assertions.none
@@ -47,6 +48,44 @@ class UpdateFolderOperationsTest : RobolectricTest() {
         assertThat(folder.serverId).isEqualTo("folder1")
         assertThat(folder.name).isEqualTo("New")
         assertThat(folder.type).isEqualTo("trash")
+    }
+
+    @Test
+    fun `change folder server ID should keep row ID, settings, and messages`() {
+        val folderId = sqliteDatabase.createFolder(
+            serverId = "Work.Old",
+            name = "Work.Old",
+            type = "regular",
+            isLocalOnly = false,
+            inTopGroup = true,
+            visible = false,
+            syncEnabled = true,
+            notificationsEnabled = true,
+            pushEnabled = true,
+            visibleLimit = 50,
+        )
+        sqliteDatabase.createFolder(serverId = "Other", name = "Other")
+        val messageId = sqliteDatabase.createMessage(folderId = folderId, uid = "uid1")
+        val (oldFolder, otherFolder) = sqliteDatabase.readFolders()
+
+        updateFolderOperations.changeFolderServerId("Work.Old", "Work.New", "Work.New")
+
+        assertThat(sqliteDatabase.readFolders())
+            .containsExactly(oldFolder.copy(serverId = "Work.New", name = "Work.New"), otherFolder)
+        val message = sqliteDatabase.readMessages().single()
+        assertThat(message.id).isEqualTo(messageId)
+        assertThat(message.folderId).isEqualTo(folderId)
+    }
+
+    @Test
+    fun `change folder server ID should remove Gmail prefix from the name`() {
+        sqliteDatabase.createFolder(serverId = "[Gmail]/Old", name = "Old")
+
+        updateFolderOperations.changeFolderServerId("[Gmail]/Old", "[Gmail]/New", "[Gmail]/New")
+
+        val folder = sqliteDatabase.readFolders().first()
+        assertThat(folder.serverId).isEqualTo("[Gmail]/New")
+        assertThat(folder.name).isEqualTo("New")
     }
 
     @Test

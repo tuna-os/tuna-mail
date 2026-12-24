@@ -19,6 +19,8 @@ import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderM
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Event
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.Message
 import net.thunderbird.feature.account.settings.impl.ui.foldermanagement.FolderManagementContract.State
+import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
+import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
 import net.thunderbird.feature.mail.folder.api.RemoteFolder
 import net.thunderbird.feature.mail.folder.api.data.repository.RemoteFolderQueryRepository
 
@@ -210,6 +212,7 @@ internal class FolderManagementViewModel(
             folders = folders,
             renameableServerIds = serverIds.filterTo(mutableSetOf()) { renamer?.canRename(it) == true },
             deletableServerIds = serverIds.filterTo(mutableSetOf()) { deleter?.canDelete(it) == true },
+            folderPathDelimiter = renamer?.folderPathDelimiter ?: FOLDER_DEFAULT_PATH_DELIMITER,
         )
     }
 
@@ -221,6 +224,7 @@ internal class FolderManagementViewModel(
                 folders = stored?.folders ?: state.folders,
                 renameableFolderServerIds = stored?.renameableServerIds.orEmpty(),
                 deletableFolderServerIds = stored?.deletableServerIds.orEmpty(),
+                folderPathDelimiter = stored?.folderPathDelimiter ?: state.folderPathDelimiter,
                 isChanging = false,
                 message = if (stored == null) Message.LoadFailed else message,
             )
@@ -231,6 +235,7 @@ internal class FolderManagementViewModel(
         val folders: List<RemoteFolder>,
         val renameableServerIds: Set<String>,
         val deletableServerIds: Set<String>,
+        val folderPathDelimiter: FolderPathDelimiter,
     ) {
         val hasNoChangeableFolder: Boolean get() = renameableServerIds.isEmpty() && deletableServerIds.isEmpty()
     }

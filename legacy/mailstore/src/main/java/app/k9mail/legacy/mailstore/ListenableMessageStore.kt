@@ -29,6 +29,11 @@ class ListenableMessageStore(
         notifyFolderSettingsChanged()
     }
 
+    override fun changeFolderServerId(folderServerId: String, newFolderServerId: String, name: String) {
+        messageStore.changeFolderServerId(folderServerId, newFolderServerId, name)
+        notifyFolderSettingsChanged()
+    }
+
     override fun updateFolderSettings(folderDetails: FolderDetails) {
         messageStore.updateFolderSettings(folderDetails)
         notifyFolderSettingsChanged()

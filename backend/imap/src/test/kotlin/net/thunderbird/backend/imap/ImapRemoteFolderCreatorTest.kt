@@ -11,6 +11,7 @@ import com.fsck.k9.mail.FolderType
 import com.fsck.k9.mail.folders.FolderServerId
 import com.fsck.k9.mail.store.imap.FolderListItem
 import com.fsck.k9.mail.store.imap.ImapFolder
+import com.fsck.k9.mail.store.imap.ImapFolderList
 import com.fsck.k9.mail.store.imap.ImapStore
 import kotlinx.coroutines.test.runTest
 import net.thunderbird.backend.api.folder.RemoteFolderCreationOutcome
@@ -133,6 +134,10 @@ private class FakeImapStore(
 
     override fun getFolders(): List<FolderListItem> {
         throw NotImplementedError("getFolders not implemented")
+    }
+
+    override fun getFolderList(): ImapFolderList {
+        throw NotImplementedError("getFolderList not implemented")
     }
 
     override fun closeAllConnections() {

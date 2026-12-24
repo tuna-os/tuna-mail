@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -94,6 +95,26 @@ internal class FolderManagementScreenKtTest : ComposeTest() {
         onNodeWithText(R.string.account_settings_folder_management_save).performClick()
 
         assertThat(viewModel.events).containsExactly(Event.RenameFolder(folder, "Clients"))
+    }
+
+    @Test
+    fun `rename dialog should split the path at the server's own delimiter`() {
+        val folder = remoteFolder("Work.A/B")
+        setScreen(supportedState(folder).copy(folderPathDelimiter = "."))
+
+        onNodeWithText(R.string.account_settings_folder_management_rename).performClick()
+
+        composeTestRule.onNode(hasSetTextAction()).assertTextContains("A/B")
+    }
+
+    @Test
+    fun `rename dialog should show the whole name when folders have no hierarchy`() {
+        val folder = remoteFolder("Work/Projects")
+        setScreen(supportedState(folder).copy(folderPathDelimiter = ""))
+
+        onNodeWithText(R.string.account_settings_folder_management_rename).performClick()
+
+        composeTestRule.onNode(hasSetTextAction()).assertTextContains("Work/Projects")
     }
 
     @Test

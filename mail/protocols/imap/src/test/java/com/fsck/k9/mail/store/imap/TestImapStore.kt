@@ -21,6 +21,10 @@ internal class TestImapStore(private val folder: ImapFolder) : ImapStore, ImapCo
         return folder.connection
     }
 
+    override fun getFolderList(): ImapFolderList {
+        throw UnsupportedOperationException("not implemented")
+    }
+
     override fun closeAllConnections() {
         throw UnsupportedOperationException("not implemented")
     }

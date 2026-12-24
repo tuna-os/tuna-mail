@@ -67,6 +67,13 @@ class InMemoryBackendStorage(private val logger: Logger) : BackendStorage {
             folder.type = type
         }
 
+        override fun changeFolderServerId(folderServerId: String, newFolderServerId: String, name: String) {
+            check(!folders.containsKey(newFolderServerId)) { "Folder $newFolderServerId already present" }
+            val folder = folders.remove(folderServerId) ?: error("Folder $folderServerId not found")
+            folder.name = name
+            folders[newFolderServerId] = folder
+        }
+
         override fun close() = Unit
     }
 }

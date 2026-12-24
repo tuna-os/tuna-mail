@@ -97,17 +97,29 @@ internal open class RealImapStore(
     }
 
     @Throws(MessagingException::class)
-    override fun getFolders(): List<FolderListItem> {
+    override fun getFolders(): List<FolderListItem> = getFolderList().folders
+
+    @Suppress("ThrowsCount")
+    @Throws(MessagingException::class)
+    override fun getFolderList(): ImapFolderList {
         val connection = getConnection()
 
         return try {
-            val folders = listFolders(connection, false)
-            if (!config.isSubscribedFoldersOnly()) {
-                return folders
+            val listResponses = requestFolderList(connection, subscribedOnly = false)
+            val allFolders = listResponses.toFolderListItems()
+            val folders = if (config.isSubscribedFoldersOnly()) {
+                val subscribedFolders = requestFolderList(connection, subscribedOnly = true).toFolderListItems()
+                limitToSubscribedFolders(allFolders, subscribedFolders)
+            } else {
+                allFolders
             }
 
-            val subscribedFolders = listFolders(connection, true)
-            limitToSubscribedFolders(folders, subscribedFolders)
+            ImapFolderList(
+                folders = folders,
+                allFolders = allFolders,
+                serverIds = listResponses.filterNot { it.hasAttribute("\\NonExistent") }.map { it.name }.toSet(),
+                parentServerIds = listResponses.findParentServerIds(),
+            )
         } catch (e: AuthenticationFailedException) {
             connection.close()
             throw e
@@ -131,7 +143,7 @@ internal open class RealImapStore(
     }
 
     @Throws(IOException::class, MessagingException::class)
-    private fun listFolders(connection: ImapConnection, subscribedOnly: Boolean): List<FolderListItem> {
+    private fun requestFolderList(connection: ImapConnection, subscribedOnly: Boolean): List<ListResponse> {
         val commandFormat = when {
             subscribedOnly -> {
                 "LSUB \"\" %s"
@@ -149,14 +161,17 @@ internal open class RealImapStore(
         val encodedListPrefix = ImapUtility.encodeString("${combinedPrefix.orEmpty()}*")
         val responses = connection.executeSimpleCommand(String.format(commandFormat, encodedListPrefix))
 
-        val listResponses = if (subscribedOnly) {
+        return if (subscribedOnly) {
             ListResponse.parseLsub(responses)
         } else {
             ListResponse.parseList(responses)
         }
+    }
 
+    @Suppress("CyclomaticComplexMethod")
+    private fun List<ListResponse>.toFolderListItems(): List<FolderListItem> {
         val folderMap = mutableMapOf<String, FolderListItem>()
-        for (listResponse in listResponses) {
+        for (listResponse in this) {
             val serverId = listResponse.name
 
             if (pathDelimiter == null) {
@@ -349,3 +364,17 @@ internal open class RealImapStore(
 
 private val ImapConnection.supportsListExtended: Boolean
     get() = hasCapability(Capabilities.SPECIAL_USE) && hasCapability(Capabilities.LIST_EXTENDED)
+
+private fun List<ListResponse>.findParentServerIds(): Set<String> = buildSet {
+    for (listResponse in this@findParentServerIds) {
+        // Servers may set this even if they don't list the children, e.g. because of missing access rights.
+        if (listResponse.hasAttribute("\\HasChildren")) add(listResponse.name)
+
+        val delimiter = listResponse.hierarchyDelimiter ?: continue
+        var parent = listResponse.name.substringBeforeLast(delimiter, missingDelimiterValue = "")
+        while (parent.isNotEmpty()) {
+            add(parent)
+            parent = parent.substringBeforeLast(delimiter, missingDelimiterValue = "")
+        }
+    }
+}

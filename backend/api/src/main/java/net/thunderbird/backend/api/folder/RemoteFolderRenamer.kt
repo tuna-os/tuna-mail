@@ -2,6 +2,8 @@ package net.thunderbird.backend.api.folder
 
 import net.thunderbird.components.core.outcome.Outcome
 import net.thunderbird.feature.account.AccountId
+import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
+import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
 
 /**
  * A backend that can rename a folder on its server. Backends opt in by implementing it, like [RemoteFolderCreator].
@@ -11,6 +13,12 @@ interface RemoteFolderRenamer {
     val isRenameSupported: Boolean get() = true
 
     /**
+     * What separates the names in a folder's path, or an empty string if folders can't have subfolders. May read the
+     * database, so don't call it on the main thread.
+     */
+    val folderPathDelimiter: FolderPathDelimiter get() = FOLDER_DEFAULT_PATH_DELIMITER
+
+    /**
      * Whether the backend considers [folderServerId] safe to rename; unknown and system folders return false. May read
      * the database, so don't call it on the main thread.
      */
@@ -18,8 +26,9 @@ interface RemoteFolderRenamer {
 
     /**
      * Renames the folder with the server id [folderServerId] to [newName], keeping it under its parent.
-     * [newName] is a single name, not a path: it must not contain the path delimiter. The folders below it keep their
-     * server ids and follow it.
+     * [newName] is a single name, not a path: it must not contain [folderPathDelimiter]. The folders below it keep
+     * their server ids and follow it. Where the server id is the path (IMAP), the renamed folder gets a new server id,
+     * and a folder with subfolders can't be renamed.
      */
     suspend fun rename(
         folderServerId: String,

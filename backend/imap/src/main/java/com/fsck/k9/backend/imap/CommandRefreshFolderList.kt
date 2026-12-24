@@ -17,43 +17,41 @@ internal class CommandRefreshFolderList(
     private val logger: Logger,
 ) {
 
-    private val LegacyFolderListItem.normalizedServerId: String
-        get() = imapStore.combinedPrefix?.let {
-            serverId.removePrefix(prefix = it)
-        } ?: serverId
+    private val renameableFolders = RenameableFolders(backendStorage)
+    private val unsettledRenames = UnsettledRenames(backendStorage, imapStore, logger)
 
     fun refreshFolderList(): FolderPathDelimiter? {
         logger.verbose(TAG) { "refreshFolderList() called" }
-        val folders = imapStore.getFolders()
-        val folderPathDelimiter = folders.firstOrNull { it.folderPathDelimiter != null }?.folderPathDelimiter
-        val foldersOnServer = folders.toLegacyFolderList()
+        val folderList = unsettledRenames.settle(imapStore.getNormalizedFolderList())
+        val foldersOnServer = folderList.folders.toLegacyFolderList()
         val oldFolderServerIds = backendStorage.getFolderServerIds()
 
         backendStorage.updateFolders {
             val foldersToCreate = mutableListOf<FolderInfo>()
             for (folder in foldersOnServer) {
-                if (folder.normalizedServerId !in oldFolderServerIds) {
+                if (folder.serverId !in oldFolderServerIds) {
                     foldersToCreate.add(
                         FolderInfo(
-                            serverId = folder.normalizedServerId,
+                            serverId = folder.serverId,
                             name = folder.name,
                             type = folder.type,
                         ),
                     )
                 } else {
-                    changeFolder(folderServerId = folder.normalizedServerId, name = folder.name, type = folder.type)
+                    changeFolder(folderServerId = folder.serverId, name = folder.name, type = folder.type)
                 }
             }
 
             logger.verbose(TAG) { "refreshFolderList: foldersToCreate = $foldersToCreate" }
             createFolders(foldersToCreate)
 
-            val newFolderServerIds = foldersOnServer.map { it.normalizedServerId }
+            val newFolderServerIds = foldersOnServer.map { it.serverId }
             val removedFolderServerIds = oldFolderServerIds - newFolderServerIds
             logger.verbose(TAG) { "refreshFolderList: folders to remove = $removedFolderServerIds" }
             deleteFolders(removedFolderServerIds)
         }
-        return folderPathDelimiter
+        renameableFolders.update(folderList)
+        return folderList.delimiter
     }
 }
 

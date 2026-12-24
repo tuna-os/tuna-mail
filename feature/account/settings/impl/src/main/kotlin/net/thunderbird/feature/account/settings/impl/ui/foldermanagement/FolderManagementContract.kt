@@ -2,6 +2,8 @@ package net.thunderbird.feature.account.settings.impl.ui.foldermanagement
 
 import androidx.compose.runtime.Stable
 import net.thunderbird.core.ui.contract.mvi.UnidirectionalViewModel
+import net.thunderbird.feature.mail.folder.api.FOLDER_DEFAULT_PATH_DELIMITER
+import net.thunderbird.feature.mail.folder.api.FolderPathDelimiter
 import net.thunderbird.feature.mail.folder.api.RemoteFolder
 
 internal interface FolderManagementContract {
@@ -15,6 +17,7 @@ internal interface FolderManagementContract {
         val canDelete: Boolean = false,
         val renameableFolderServerIds: Set<String> = emptySet(),
         val deletableFolderServerIds: Set<String> = emptySet(),
+        val folderPathDelimiter: FolderPathDelimiter = FOLDER_DEFAULT_PATH_DELIMITER,
         val isUnsupported: Boolean = false,
         val isChanging: Boolean = false,
         val message: Message? = null,
