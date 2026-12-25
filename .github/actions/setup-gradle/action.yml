@@ -70,6 +70,14 @@ runs:
         distribution: 'temurin'
         java-version: '21'
 
+    # Hosted images ship an Android SDK with accepted licenses, self-hosted runners don't. Needs the JDK.
+    # The platform follows ProjectConfig.Android.sdkCompile; the build-tools are the Android Gradle plugin's default.
+    - name: Set up Android SDK
+      if: ${{ runner.environment == 'self-hosted' }}
+      uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      with:
+        packages: 'platform-tools platforms;android-37.0 build-tools;36.0.0'
+
     - name: Set up Gradle without cache
       uses: gradle/actions/setup-gradle@3f131e8634966bd73d06cc69884922b02e6faf92 # v6.2.0
       with:

@@ -65,6 +65,8 @@ jobs:
         uses: ./.github/actions/disk-usage
 
       - name: Cleanup disk
+        # Frees space on hosted images only; on a self-hosted runner it would delete the machine's own tools.
+        if: ${{ runner.environment != 'self-hosted' }}
         uses: ./.github/actions/disk-cleanup
 
       - name: Setup Gradle environment
