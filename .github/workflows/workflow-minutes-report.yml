@@ -1,0 +1,148 @@
+---
+name: Report - Workflow minutes
+
+# Measurement tool for tuna-os/tuna-mail#118 (concurrency group on
+# build-scripts.yml): compares runs, conclusions, events and job-minutes of a
+# workflow in the window before and the window after a change. Read-only; the
+# key numbers are also placed in the artifact name so they show up wherever
+# only artifact names are reported.
+
+on:
+  workflow_dispatch:
+    inputs:
+      workflow:
+        description: Workflow file name to measure
+        type: string
+        default: build-scripts.yml
+      before_start:
+        description: Start of the before window (inclusive, UTC)
+        type: string
+        default: '2026-12-13T16:02:35Z'
+      split:
+        description: End of the before window and start of the after window (UTC)
+        type: string
+        default: '2026-12-20T16:02:35Z'
+      after_end:
+        description: End of the after window (exclusive, UTC)
+        type: string
+        default: '2026-12-27T16:02:35Z'
+
+permissions: {}
+
+jobs:
+  report:
+    name: Report workflow minutes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+    steps:
+      - name: Collect run and job statistics
+        id: report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ inputs.workflow }}
+          BEFORE_START: ${{ inputs.before_start }}
+          SPLIT: ${{ inputs.split }}
+          AFTER_END: ${{ inputs.after_end }}
+        run: |
+          set -euo pipefail
+
+          if ! [[ "$WORKFLOW" =~ ^[A-Za-z0-9._-]+\.ya?ml$ ]]; then
+            echo "::error::workflow must be a workflow file name such as build-scripts.yml"
+            exit 1
+          fi
+          ts_re='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+          for ts in "$BEFORE_START" "$SPLIT" "$AFTER_END"; do
+            if ! [[ "$ts" =~ $ts_re ]]; then
+              echo "::error::timestamps must look like 2026-12-20T16:02:35Z"
+              exit 1
+            fi
+          done
+          if ! [[ "$BEFORE_START" < "$SPLIT" && "$SPLIT" < "$AFTER_END" ]]; then
+            echo "::error::need before_start < split < after_end"
+            exit 1
+          fi
+
+          # Summarize one window [start, end) into a JSON object.
+          window() {
+            local name="$1" start="$2" end="$3"
+            # The created filter range is inclusive on both ends, so drop
+            # runs created exactly at the end here to keep the window half-open.
+            local runs
+            runs=$(gh api --paginate \
+              "repos/$REPO/actions/workflows/$WORKFLOW/runs?created=${start}..${end}&per_page=100" \
+              --jq '.workflow_runs[] | {id, event, conclusion, created_at}' \
+              | jq -s --arg end "$end" 'map(select(.created_at < $end))')
+
+            # Job-minutes: completed_at minus started_at over jobs with both
+            # timestamps, across all attempts of each run.
+            local seconds=0 id run_seconds
+            for id in $(jq -r '.[].id' <<<"$runs"); do
+              run_seconds=$(gh api --paginate \
+                "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" \
+                --jq '[.jobs[] | select(.started_at != null and .completed_at != null)
+                  | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601))] | add // 0' \
+                | jq -s 'add // 0')
+              seconds=$((seconds + run_seconds))
+            done
+
+            jq -c --arg name "$name" --arg start "$start" --arg end "$end" \
+              --argjson seconds "$seconds" '
+              def count(f; keys): . as $r | reduce keys[] as $k ({}; .[$k] = ($r | map(select(f == $k)) | length));
+              {window: $name, start: $start, end: $end,
+               runs: length,
+               conclusions: (count(.conclusion; ["success", "failure", "cancelled", "skipped"])
+                 + {other: (map(select(.conclusion as $c
+                     | ["success", "failure", "cancelled", "skipped"] | index($c) | not)) | length)}),
+               events: (count(.event; ["push", "pull_request", "workflow_dispatch"])
+                 + {other: (map(select(.event as $e
+                     | ["push", "pull_request", "workflow_dispatch"] | index($e) | not)) | length)}),
+               job_minutes: ($seconds / 60 * 10 | round / 10)}' <<<"$runs"
+          }
+
+          before=$(window before "$BEFORE_START" "$SPLIT")
+          after=$(window after "$SPLIT" "$AFTER_END")
+
+          before_min=$(jq -r '.job_minutes' <<<"$before")
+          after_min=$(jq -r '.job_minutes' <<<"$after")
+          before_cancelled=$(jq -r '.conclusions.cancelled' <<<"$before")
+          after_cancelled=$(jq -r '.conclusions.cancelled' <<<"$after")
+          delta_min=$(jq -n --argjson b "$before_min" --argjson a "$after_min" '($a - $b) * 10 | round / 10')
+          delta_cancelled=$((after_cancelled - before_cancelled))
+
+          {
+            echo "## Workflow minutes report: \`$WORKFLOW\`"
+            echo ""
+            echo "| Metric | Before | After | Change |"
+            echo "| --- | --- | --- | --- |"
+            echo "| Window (UTC) | $BEFORE_START to $SPLIT | $SPLIT to $AFTER_END | |"
+            echo "| Runs | $(jq -r .runs <<<"$before") | $(jq -r .runs <<<"$after") | $(( $(jq -r .runs <<<"$after") - $(jq -r .runs <<<"$before") )) |"
+            for c in success failure cancelled skipped other; do
+              b=$(jq -r --arg k "$c" '.conclusions[$k]' <<<"$before")
+              a=$(jq -r --arg k "$c" '.conclusions[$k]' <<<"$after")
+              echo "| Conclusion: $c | $b | $a | $((a - b)) |"
+            done
+            for e in push pull_request workflow_dispatch other; do
+              b=$(jq -r --arg k "$e" '.events[$k]' <<<"$before")
+              a=$(jq -r --arg k "$e" '.events[$k]' <<<"$after")
+              echo "| Event: $e | $b | $a | $((a - b)) |"
+            done
+            echo "| Job-minutes | $before_min | $after_min | $delta_min |"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          jq -n --arg workflow "$WORKFLOW" --argjson before "$before" --argjson after "$after" \
+            --argjson delta_min "$delta_min" --argjson delta_cancelled "$delta_cancelled" \
+            '{workflow: $workflow, before: $before, after: $after,
+              change: {job_minutes: $delta_min, cancelled_runs: $delta_cancelled}}' > report.json
+
+          name="minutes-before-${before_min}-after-${after_min}-cancelled-${before_cancelled}-${after_cancelled}"
+          echo "artifact_name=$(tr -c 'A-Za-z0-9._\n-' '_' <<<"$name")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.report.outputs.artifact_name }}
+          path: report.json
+          retention-days: 7
