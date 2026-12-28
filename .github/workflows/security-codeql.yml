@@ -14,7 +14,14 @@ permissions:
   contents: read
 
 jobs:
+  gate:
+    permissions:
+      actions: read
+    uses: tuna-os/ci/.github/workflows/reusable-schedule-gate.yml@121723517c987c2db144beba8d1e2ca0071926c6 # main
+
   security-codeql:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     name: CodeQL Scan
     # p95 source: all 6 security-codeql.yml runs, 2026-11-09..2026-12-15 (Actions API); java-kotlin legs took
     # 39.5-66.6 min (p95 ~66.6, n=6), actions/python legs ~1 min. 1.5x 66.6 = 100, rounded up to 5 min.
