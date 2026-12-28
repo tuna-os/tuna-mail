@@ -2,18 +2,24 @@
 name: Report - Workflow minutes
 
 # Measurement tool for tuna-os/tuna-mail#118 (concurrency group on
-# build-scripts.yml): compares runs, conclusions, events and job-minutes of a
-# workflow in the window before and the window after a change. Read-only; the
-# key numbers are also placed in the artifact name so they show up wherever
-# only artifact names are reported.
+# build-scripts.yml) and tuna-os/tuna-mail#111 (gate, group and stagger of the
+# scheduled workflows): compares runs, conclusions, events, job-minutes, jobs
+# per run, peak concurrent jobs, critical path and failure rate of one or
+# several workflows in the window before and the window after a change.
+# Read-only; the key numbers are also placed in the artifact name so they show
+# up wherever only artifact names are reported.
 
 on:
   workflow_dispatch:
     inputs:
       workflow:
-        description: Workflow file name to measure
+        description: Workflow file name to measure, or a comma-separated list (at most 15)
         type: string
         default: build-scripts.yml
+      event:
+        description: Only count runs of this event (schedule, push, pull_request, workflow_dispatch); empty for all
+        type: string
+        default: ''
       before_start:
         description: Start of the before window (inclusive, UTC)
         type: string
@@ -33,7 +39,7 @@ jobs:
   report:
     name: Report workflow minutes
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       actions: read
     steps:
@@ -43,16 +49,45 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           WORKFLOW: ${{ inputs.workflow }}
+          EVENT: ${{ inputs.event }}
           BEFORE_START: ${{ inputs.before_start }}
           SPLIT: ${{ inputs.split }}
           AFTER_END: ${{ inputs.after_end }}
         run: |
           set -euo pipefail
 
-          if ! [[ "$WORKFLOW" =~ ^[A-Za-z0-9._-]+\.ya?ml$ ]]; then
-            echo "::error::workflow must be a workflow file name such as build-scripts.yml"
+          # Workflow names: one file name or a comma-separated list.
+          list=${WORKFLOW//[[:space:]]/}
+          if [[ -z "$list" || "$list" == ,* || "$list" == *, || "$list" == *,,* ]]; then
+            echo "::error::workflow must be one workflow file name or a comma-separated list of them"
             exit 1
           fi
+          IFS=',' read -r -a raw_names <<<"$list"
+          if (( ${#raw_names[@]} > 15 )); then
+            echo "::error::at most 15 workflows per run, got ${#raw_names[@]}"
+            exit 1
+          fi
+          names=()
+          declare -A seen=()
+          for name in "${raw_names[@]}"; do
+            if ! [[ "$name" =~ ^[A-Za-z0-9._-]+\.ya?ml$ ]]; then
+              echo "::error::workflow must be a workflow file name such as build-scripts.yml"
+              exit 1
+            fi
+            if [[ -z "${seen[$name]:-}" ]]; then
+              seen[$name]=1
+              names+=("$name")
+            fi
+          done
+
+          case "$EVENT" in
+            ""|schedule|push|pull_request|workflow_dispatch) ;;
+            *)
+              echo "::error::event must be empty or one of schedule, push, pull_request, workflow_dispatch"
+              exit 1
+              ;;
+          esac
+
           ts_re='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
           for ts in "$BEFORE_START" "$SPLIT" "$AFTER_END"; do
             if ! [[ "$ts" =~ $ts_re ]]; then
@@ -65,80 +100,173 @@ jobs:
             exit 1
           fi
 
-          # Summarize one window [start, end) into a JSON object.
-          window() {
-            local name="$1" start="$2" end="$3"
+          tmp=$(mktemp -d)
+
+          # Fetch the runs of one workflow created in [start, end) and, for each
+          # run, its jobs across all attempts. Writes $base.runs.json (runs) and
+          # $base.perrun.json (one object per run, same order).
+          collect() {
+            local wf="$1" start="$2" end="$3" base="$4"
+            local url="repos/$REPO/actions/workflows/$wf/runs?created=${start}..${end}&per_page=100"
+            if [[ -n "$EVENT" ]]; then
+              url+="&event=$EVENT"
+            fi
             # The created filter range is inclusive on both ends, so drop
             # runs created exactly at the end here to keep the window half-open.
-            local runs
-            runs=$(gh api --paginate \
-              "repos/$REPO/actions/workflows/$WORKFLOW/runs?created=${start}..${end}&per_page=100" \
-              --jq '.workflow_runs[] | {id, event, conclusion, created_at}' \
-              | jq -s --arg end "$end" 'map(select(.created_at < $end))')
+            gh api --paginate "$url" \
+              --jq '.workflow_runs[] | {id, event, conclusion, created_at, run_started_at: (.run_started_at // .created_at)}' \
+              | jq -s --arg end "$end" 'map(select(.created_at < $end))' > "$base.runs.json"
+            if (( $(jq 'length' "$base.runs.json") >= 1000 )); then
+              echo "::warning::$wf has 1000 or more runs in a window; the API returns at most 1000, so the figures are incomplete"
+            fi
 
-            # Job-minutes: completed_at minus started_at over jobs with both
-            # timestamps, across all attempts of each run.
-            local seconds=0 id run_seconds
-            for id in $(jq -r '.[].id' <<<"$runs"); do
-              run_seconds=$(gh api --paginate \
-                "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" \
-                --jq '[.jobs[] | select(.started_at != null and .completed_at != null)
-                  | ((.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601))] | add // 0' \
-                | jq -s 'add // 0')
-              seconds=$((seconds + run_seconds))
-            done
-
-            jq -c --arg name "$name" --arg start "$start" --arg end "$end" \
-              --argjson seconds "$seconds" '
-              def count(f; keys): . as $r | reduce keys[] as $k ({}; .[$k] = ($r | map(select(f == $k)) | length));
-              {window: $name, start: $start, end: $end,
-               runs: length,
-               conclusions: (count(.conclusion; ["success", "failure", "cancelled", "skipped"])
-                 + {other: (map(select(.conclusion as $c
-                     | ["success", "failure", "cancelled", "skipped"] | index($c) | not)) | length)}),
-               events: (count(.event; ["push", "pull_request", "workflow_dispatch"])
-                 + {other: (map(select(.event as $e
-                     | ["push", "pull_request", "workflow_dispatch"] | index($e) | not)) | length)}),
-               job_minutes: ($seconds / 60 * 10 | round / 10)}' <<<"$runs"
+            : > "$base.perrun.jsonl"
+            local id run_started
+            while IFS=$'\t' read -r id run_started; do
+              gh api --paginate "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100" \
+                --jq '.jobs[] | {started_at, completed_at}' \
+                | jq -sc --arg rs "$run_started" '
+                    map(select(.started_at != null and .completed_at != null)
+                      | {s: (.started_at | fromdateiso8601), e: (.completed_at | fromdateiso8601)}) as $iv
+                    | (map(select(.completed_at != null) | .completed_at | fromdateiso8601) | max) as $last
+                    | {jobs: length,
+                       seconds: ($iv | map(.e - .s) | add // 0),
+                       critical: (if $last == null then null
+                                  else ([$last - ($rs | fromdateiso8601), 0] | max) end),
+                       intervals: ($iv | map([.s, .e]))}' >> "$base.perrun.jsonl"
+            done < <(jq -r '.[] | [.id, .run_started_at] | @tsv' "$base.runs.json")
+            jq -s '.' "$base.perrun.jsonl" > "$base.perrun.json"
           }
 
-          before=$(window before "$BEFORE_START" "$SPLIT")
-          after=$(window after "$SPLIT" "$AFTER_END")
+          # Summarize one window [start, end) from $base.runs.json and
+          # $base.perrun.json into a JSON object.
+          summarize() {
+            local name="$1" start="$2" end="$3" base="$4"
+            jq -n --arg name "$name" --arg start "$start" --arg end "$end" \
+              --slurpfile runs "$base.runs.json" --slurpfile perrun "$base.perrun.json" '
+              def count(f; keys): . as $r | reduce keys[] as $k ({}; .[$k] = ($r | map(select(f == $k)) | length));
+              def round1: . * 10 | round / 10;
+              def round2: . * 100 | round / 100;
+              $runs[0] as $r | $perrun[0] as $p
+              | ($p | map(.seconds) | add // 0) as $seconds
+              | (($end | fromdateiso8601) - ($start | fromdateiso8601)) / 86400 as $days
+              | ($p | map(.critical | select(. != null)) | sort) as $crit
+              | ($crit | length) as $n
+              | ($r | map(select(.conclusion != null
+                  and (.conclusion | IN("cancelled", "skipped") | not)))) as $done
+              | ($done | map(select(.conclusion == "failure")) | length) as $failed
+              | ([$p[].intervals[] | [.[0], 1], [.[1], -1]] | sort_by([.[0], .[1]])) as $ev
+              | {window: $name, start: $start, end: $end,
+                 runs: ($r | length),
+                 conclusions: ($r | count(.conclusion; ["success", "failure", "cancelled", "skipped"])
+                   + {other: ($r | map(select(.conclusion as $c
+                       | ["success", "failure", "cancelled", "skipped"] | index($c) | not)) | length)}),
+                 events: ($r | count(.event; ["schedule", "push", "pull_request", "workflow_dispatch"])
+                   + {other: ($r | map(select(.event as $e
+                       | ["schedule", "push", "pull_request", "workflow_dispatch"] | index($e) | not)) | length)}),
+                 job_minutes: ($seconds / 60 | round1),
+                 job_minutes_per_day: ($seconds / 60 / $days | round1),
+                 jobs_per_run: (if ($r | length) == 0 then null
+                   else (($p | map(.jobs) | add // 0) / ($r | length) | round2) end),
+                 peak_concurrent_jobs: (([foreach $ev[] as $x (0; . + $x[1]; .)] | max) // 0),
+                 critical_path_median_min: (if $n == 0 then null
+                   elif $n % 2 == 1 then $crit[($n - 1) / 2] / 60 | round1
+                   else ($crit[$n / 2 - 1] + $crit[$n / 2]) / 2 / 60 | round1 end),
+                 critical_path_max_min: (if $n == 0 then null else $crit[-1] / 60 | round1 end),
+                 completed_runs: ($done | length),
+                 failed_runs: $failed,
+                 failure_rate_pct: (if ($done | length) == 0 then null
+                   else $failed / ($done | length) * 100 | round1 end)}'
+          }
 
-          before_min=$(jq -r '.job_minutes' <<<"$before")
-          after_min=$(jq -r '.job_minutes' <<<"$after")
-          before_cancelled=$(jq -r '.conclusions.cancelled' <<<"$before")
-          after_cancelled=$(jq -r '.conclusions.cancelled' <<<"$after")
-          delta_min=$(jq -n --argjson b "$before_min" --argjson a "$after_min" '($a - $b) * 10 | round / 10')
-          delta_cancelled=$((after_cancelled - before_cancelled))
+          # Build {workflow, before, after, change} from the two window files.
+          entry() {
+            jq -n --arg workflow "$1" --slurpfile b "$2" --slurpfile a "$3" '
+              {workflow: $workflow, before: $b[0], after: $a[0],
+               change: {job_minutes: (($a[0].job_minutes - $b[0].job_minutes) * 10 | round / 10),
+                        cancelled_runs: ($a[0].conclusions.cancelled - $b[0].conclusions.cancelled)}}'
+          }
 
-          {
-            echo "## Workflow minutes report: \`$WORKFLOW\`"
+          # Render one entry file as a Markdown table.
+          render() {
+            echo "### $1"
             echo ""
             echo "| Metric | Before | After | Change |"
             echo "| --- | --- | --- | --- |"
-            echo "| Window (UTC) | $BEFORE_START to $SPLIT | $SPLIT to $AFTER_END | |"
-            echo "| Runs | $(jq -r .runs <<<"$before") | $(jq -r .runs <<<"$after") | $(( $(jq -r .runs <<<"$after") - $(jq -r .runs <<<"$before") )) |"
-            for c in success failure cancelled skipped other; do
-              b=$(jq -r --arg k "$c" '.conclusions[$k]' <<<"$before")
-              a=$(jq -r --arg k "$c" '.conclusions[$k]' <<<"$after")
-              echo "| Conclusion: $c | $b | $a | $((a - b)) |"
+            jq -r '
+              def f: if . == null then "n/a" else tostring end;
+              def d($a; $b): if $a == null or $b == null then "n/a"
+                else (($b - $a) * 100 | round / 100 | tostring) end;
+              def row($label; $a; $b): "| \($label) | \($a | f) | \($b | f) | \(d($a; $b)) |";
+              . as $e
+              | "| Window (UTC) | \($e.before.start) to \($e.before.end) | \($e.after.start) to \($e.after.end) | |",
+                row("Runs"; $e.before.runs; $e.after.runs),
+                (["success", "failure", "cancelled", "skipped", "other"][] as $c
+                  | row("Conclusion: \($c)"; $e.before.conclusions[$c]; $e.after.conclusions[$c])),
+                (["schedule", "push", "pull_request", "workflow_dispatch", "other"][] as $k
+                  | row("Event: \($k)"; $e.before.events[$k]; $e.after.events[$k])),
+                row("Job-minutes"; $e.before.job_minutes; $e.after.job_minutes),
+                row("Job-minutes per day"; $e.before.job_minutes_per_day; $e.after.job_minutes_per_day),
+                row("Jobs per run"; $e.before.jobs_per_run; $e.after.jobs_per_run),
+                row("Peak concurrent jobs"; $e.before.peak_concurrent_jobs; $e.after.peak_concurrent_jobs),
+                row("Critical path median (min)"; $e.before.critical_path_median_min; $e.after.critical_path_median_min),
+                row("Critical path max (min)"; $e.before.critical_path_max_min; $e.after.critical_path_max_min),
+                row("Failure rate (%)"; $e.before.failure_rate_pct; $e.after.failure_rate_pct)' "$2"
+            echo ""
+          }
+
+          entry_files=()
+          before_runs=()
+          before_perrun=()
+          after_runs=()
+          after_perrun=()
+          i=0
+          for wf in "${names[@]}"; do
+            echo "Collecting $wf"
+            collect "$wf" "$BEFORE_START" "$SPLIT" "$tmp/$i.before"
+            collect "$wf" "$SPLIT" "$AFTER_END" "$tmp/$i.after"
+            summarize before "$BEFORE_START" "$SPLIT" "$tmp/$i.before" > "$tmp/$i.before.sum.json"
+            summarize after "$SPLIT" "$AFTER_END" "$tmp/$i.after" > "$tmp/$i.after.sum.json"
+            entry "$wf" "$tmp/$i.before.sum.json" "$tmp/$i.after.sum.json" > "$tmp/$i.entry.json"
+            entry_files+=("$tmp/$i.entry.json")
+            before_runs+=("$tmp/$i.before.runs.json")
+            before_perrun+=("$tmp/$i.before.perrun.json")
+            after_runs+=("$tmp/$i.after.runs.json")
+            after_perrun+=("$tmp/$i.after.perrun.json")
+            i=$((i + 1))
+          done
+
+          # Totals: pool the runs and jobs of all workflows, so the peak is the
+          # overlap across workflows, not the sum of per-workflow peaks.
+          jq -s 'add // []' "${before_runs[@]}" > "$tmp/total.before.runs.json"
+          jq -s 'add // []' "${before_perrun[@]}" > "$tmp/total.before.perrun.json"
+          jq -s 'add // []' "${after_runs[@]}" > "$tmp/total.after.runs.json"
+          jq -s 'add // []' "${after_perrun[@]}" > "$tmp/total.after.perrun.json"
+          summarize before "$BEFORE_START" "$SPLIT" "$tmp/total.before" > "$tmp/total.before.sum.json"
+          summarize after "$SPLIT" "$AFTER_END" "$tmp/total.after" > "$tmp/total.after.sum.json"
+          entry total "$tmp/total.before.sum.json" "$tmp/total.after.sum.json" > "$tmp/total.entry.json"
+
+          {
+            echo "## Workflow minutes report"
+            echo ""
+            echo "Workflows: ${names[*]}"
+            echo ""
+            echo "Event filter: ${EVENT:-all events}"
+            echo ""
+            for f in "${entry_files[@]}"; do
+              render "\`$(jq -r .workflow "$f")\`" "$f"
             done
-            for e in push pull_request workflow_dispatch other; do
-              b=$(jq -r --arg k "$e" '.events[$k]' <<<"$before")
-              a=$(jq -r --arg k "$e" '.events[$k]' <<<"$after")
-              echo "| Event: $e | $b | $a | $((a - b)) |"
-            done
-            echo "| Job-minutes | $before_min | $after_min | $delta_min |"
+            render "Total over all listed workflows" "$tmp/total.entry.json"
+            echo "Failure rate is failure runs divided by completed runs, excluding cancelled and skipped runs."
+            echo "Critical path is run start to the latest job completion, per run."
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-          jq -n --arg workflow "$WORKFLOW" --argjson before "$before" --argjson after "$after" \
-            --argjson delta_min "$delta_min" --argjson delta_cancelled "$delta_cancelled" \
-            '{workflow: $workflow, before: $before, after: $after,
-              change: {job_minutes: $delta_min, cancelled_runs: $delta_cancelled}}' > report.json
+          jq -s --arg event "$EVENT" --slurpfile total "$tmp/total.entry.json" \
+            '{event: $event, workflows: ., total: $total[0]}' "${entry_files[@]}" > report.json
 
-          name="minutes-before-${before_min}-after-${after_min}-cancelled-${before_cancelled}-${after_cancelled}"
-          echo "artifact_name=$(tr -c 'A-Za-z0-9._\n-' '_' <<<"$name")" >> "$GITHUB_OUTPUT"
+          name=$(jq -r '"minutes-before-\(.total.before.job_minutes)-after-\(.total.after.job_minutes)-peak-\(.total.before.peak_concurrent_jobs)-\(.total.after.peak_concurrent_jobs)"' report.json)
+          name=$(tr -c 'A-Za-z0-9._\n-' '_' <<<"$name")
+          echo "artifact_name=${name:0:99}" >> "$GITHUB_OUTPUT"
 
       - name: Upload report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
