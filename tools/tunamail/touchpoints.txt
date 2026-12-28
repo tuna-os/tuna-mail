@@ -151,7 +151,6 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 .github/workflows/pr-sentinel-autoclose.yml
 .github/workflows/security-fluidscan.yml
 .github/workflows/security-scorecard.yml
-.github/workflows/tunamail-unreleased-fixes.yml
 
 # Check the flake quarantine list (.github/flaky-jobs.yml) with scripts/ci/rerun/check_flaky_jobs.py per tuna-os/ci#33 (#109).
 # (.github/workflows/validate-workflows.yml is listed above.)
