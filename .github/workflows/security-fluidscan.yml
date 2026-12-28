@@ -14,7 +14,14 @@ permissions:
   contents: read
 
 jobs:
+  gate:
+    permissions:
+      actions: read
+    uses: tuna-os/ci/.github/workflows/reusable-schedule-gate.yml@121723517c987c2db144beba8d1e2ca0071926c6 # main
+
   security-fluidattacks:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
 
     runs-on: ubuntu-latest
 

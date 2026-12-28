@@ -145,6 +145,7 @@ legacy/ui/legacy/src/main/res/values/strings.xml
 .github/workflows/validate-workflows.yml
 
 # Scheduled-workflow gating per tuna-os/ci#29 (#111): run-safe concurrency group and staggered cron.
+# security-codeql and security-fluidscan call the reusable schedule gate; the other scheduled workflows are state-based and exempt.
 .github/workflows/build-daily.yml
 .github/workflows/issue-needinfo-stale.yml
 .github/workflows/l10n-translation-update.yml
