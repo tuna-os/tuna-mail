@@ -16,6 +16,19 @@ INFRA_STEP = re.compile(
     r"^(Set up job|Initialize containers|Complete job|Checkout the repo)$"
 )
 
+# Log lines that fail the same way on every attempt. A listed job whose log
+# matches is a deterministic red, not a flake (tuna-os/tuna-mail#149).
+DETERMINISTIC_LOG = re.compile(
+    r"Lint found (?:[1-9]\d* errors?\b|errors\b)"
+    r"|^(?:\S+\s+)?e: file://"
+    r"|\.(?:java|kt):\d+: error:"
+    r"|Compilation error\. See log"
+    r"|\b\d+ tests? completed, [1-9]\d* failed"
+    r"|^(?:\S+\s+)?\S+ > .+ FAILED$"
+    r"|There were failing tests",
+    re.MULTILINE,
+)
+
 
 def parse_flaky(text):
     """Return {job name: expiry date} from the flat flaky-jobs.yml format."""
@@ -46,6 +59,9 @@ def classify_job(job, flaky, today):
     # No recorded failed step is unexplained, so it is not assumed to be infra.
     if failed and all(INFRA_STEP.match(s["name"]) for s in failed):
         return "infra"
+    # A listed job is only a flake when its log shows no failure that repeats.
+    if DETERMINISTIC_LOG.search(job.get("log") or ""):
+        return "deterministic"
     expiry = flaky.get(job["name"])
     if expiry is not None and today <= expiry:
         return "flake"
@@ -103,6 +119,14 @@ if __name__ == "__main__":
     jobs = gh_items(f"{actions}/runs/{run_id}/jobs?filter=latest&per_page=100",
                     "jobs")
     today = datetime.datetime.now(datetime.timezone.utc).date()
+    for j in jobs:
+        # Only a listed job can be a flake, so only its log is needed. The log
+        # is matched, never printed.
+        if j.get("conclusion") == "failure" and j["name"] in flaky:
+            done = subprocess.run(
+                ["gh", "api", f"{actions}/jobs/{j['id']}/logs"],
+                capture_output=True, text=True, errors="replace")
+            j["log"] = done.stdout if done.returncode == 0 else ""
     for j in jobs:
         if j.get("conclusion") not in ("success", "skipped"):
             print(f"job {j['name']!r}: {classify_job(j, flaky, today)}")

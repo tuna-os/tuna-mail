@@ -123,6 +123,47 @@ class ClassifyTest(unittest.TestCase):
         self.assertTrue(classify.should_rerun(
             j, FLAKY, TODAY, 1, failed_before={"Compile"}))
 
+    def test_listed_job_with_deterministic_log_not_rerun(self):
+        # A listed job is a flake only for failures that can be flaky: lint
+        # findings and compile errors fail the same way on every attempt.
+        logs = {
+            "lint findings": "2026-12-22T10:00:00Z Lint found 3 errors, 5 warnings",
+            "lint aborted": "Lint found errors in the project; aborting build.",
+            "kotlin compile": "2026-12-22T10:00:00Z e: file:///w/Foo.kt:3:5 Unresolved reference: x",
+            "java compile": "/w/src/Foo.java:12: error: cannot find symbol",
+            "kotlin compilation error": "> Compilation error. See log for more details",
+            "unit test count": "2026-12-22T10:00:00Z 120 tests completed, 2 failed",
+            "unit test case": "2026-12-22T10:00:00Z FooTest > bar() FAILED",
+            "unit test summary": "> There were failing tests. See the report at: file:///w",
+        }
+        for label, log in logs.items():
+            with self.subTest(label=label):
+                j = job("Quality - Lint", ("Running Android lint", "failure"))
+                j["log"] = log
+                self.assertEqual(classify.classify_job(j, FLAKY, TODAY),
+                                 "deterministic")
+                self.assertFalse(classify.should_rerun([j], FLAKY, TODAY, 1))
+
+    def test_listed_job_with_other_log_still_rerun(self):
+        for log in ("Connection reset", "Lint found 0 errors, 4 warnings", "",
+                    "120 tests completed, 0 failed"):
+            with self.subTest(log=log):
+                j = job("Quality - Lint", ("Running Android lint", "failure"))
+                j["log"] = log
+                self.assertEqual(classify.classify_job(j, FLAKY, TODAY), "flake")
+                self.assertTrue(classify.should_rerun([j], FLAKY, TODAY, 1))
+
+    def test_deterministic_log_blocks_mixed_rerun(self):
+        lint = job("Quality - Lint", ("Running Android lint", "failure"))
+        lint["log"] = "Lint found 1 errors, 0 warnings"
+        other = job("Compile", ("Set up job", "failure"))
+        self.assertFalse(classify.should_rerun([lint, other], FLAKY, TODAY, 1))
+
+    def test_infra_failure_ignores_log(self):
+        j = job("Compile", ("Set up job", "failure"))
+        j["log"] = "Lint found 3 errors"
+        self.assertEqual(classify.classify_job(j, FLAKY, TODAY), "infra")
+
     def test_failed_names(self):
         # filter=all lists every attempt: "Flaky" failed first, then passed.
         jobs = [job("Flaky"), job("Flaky", conclusion="success"),
