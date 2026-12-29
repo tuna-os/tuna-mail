@@ -39,6 +39,10 @@ jobs:
         include:
           - language: 'actions'
             build-mode: 'none'
+          # Known gap (#151): kotlinBom 2.5.0 (df82d5587c) is newer than the Kotlin the CodeQL extractor supports
+          # (up to 2.4.x as of CodeQL CLI 2.27.7, bundled with github/codeql-action v4.39.7, 2026-12-14), so this leg
+          # fails with "Kotlin version 2.5.0 is too recent". No codeql-action release supports 2.5.x yet. Once one
+          # ships, bump init/analyze below to it (pinned by SHA). Do not downgrade Kotlin for the whole project.
           - language: 'java-kotlin'
             build-mode: 'manual'
           - language: 'python'
