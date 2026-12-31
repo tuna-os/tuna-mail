@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests for tools/tunamail/check-unreleased-fixes.sh. Builds throwaway git repositories with dated
 # commits and release tags, and runs the script in them with the real release check and a stand-in
-# for gh that applies the script's own --jq filter to a made-up list of releases.
+# for gh that applies the script's own --jq filter to a made-up list of releases. The release
+# check's query for labelled pull requests reads a made-up answer from a file, not the GitHub API.
 #
 # Usage: tools/tunamail/test-check-unreleased-fixes.sh <release-check>
 # <release-check> is check_unreleased_security_fixes.py from tuna-os/gtk-office-suite
@@ -64,6 +65,24 @@ new_repo() {
     commit 40 app-tunamail/App.kt "feat: first version"
     git -C "$repo" tag tunamail-v0.1.0
     releases "$(release tunamail-v0.1.0)"
+    pulls
+}
+
+# pulls <pull request>...: the merged pull requests GitHub reports, as one page of the answer.
+pulls() {
+    printf '%s\n' "$@" | jq -s '{data: {repository: {pullRequests:
+        {pageInfo: {hasNextPage: false, endCursor: null}, nodes: map(select(. != null))}}}}' \
+        > "$tmp/pulls"
+}
+
+# pull <label> [issue label]: a pull request merged just now as the last commit, with that label,
+# that closed an issue with the other label.
+pull() {
+    jq -cn --arg sha "$(git -C "$repo" rev-parse HEAD)" --arg label "$1" --arg issue "${2:-}" \
+        --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        'def labels($name): {nodes: (if $name == "" then [] else [{name: $name}] end)};
+        {updatedAt: $now, mergeCommit: {oid: $sha}, labels: labels($label),
+         closingIssuesReferences: {nodes: [{labels: labels($issue)}]}}'
 }
 
 # release <tag> [draft|prerelease]: one release as the API lists it.
@@ -83,7 +102,9 @@ add_page() {
 }
 
 run_check() {
-    out=$(cd "$repo" && PATH="$tmp/bin:$PATH" RELEASES="$tmp/releases" GH_REPO=example/mail \
+    # GITHUB_REPOSITORY is unset so that the script has to name the repository from GH_REPO.
+    out=$(cd "$repo" && unset GITHUB_REPOSITORY && PATH="$tmp/bin:$PATH" RELEASES="$tmp/releases" \
+        GH_REPO=example/mail GH_TOKEN=made-up GITHUB_GRAPHQL_URL="file://$tmp/pulls" \
         "$script" "$release_check" 2>&1)
     status=$?
 }
@@ -194,6 +215,37 @@ for path in .github/workflows/a.yml docs/a.txt README.md backend/README.md app-k
     run_check
     expect "not counted: a fix only in $path" 0 "$none"
 done
+
+# A fix whose title does not say so counts by the security label.
+new_repo
+commit 8 backend/Fix.kt "fix(tuta): a plain fix"
+pulls "$(pull security)"
+run_check
+expect "counted: a labelled pull request" 1 "fix(tuta): a plain fix"
+
+new_repo
+commit 8 backend/Fix.kt "fix(tuta): a plain fix"
+pulls "$(pull "" security)"
+run_check
+expect "counted: a pull request that closed a labelled issue" 1 "fix(tuta): a plain fix"
+
+new_repo
+commit 8 backend/Fix.kt "fix(tuta): a plain fix"
+pulls "$(pull bug bug)"
+run_check
+expect "not counted: a pull request with other labels" 0 "$none"
+
+new_repo
+commit 8 .github/workflows/a.yml "ci: a labelled workflow change"
+pulls "$(pull security)"
+run_check
+expect "not counted: a labelled pull request only in .github" 0 "$none"
+
+new_repo
+commit 8 backend/Fix.kt "fix(tuta): a plain fix"
+rm "$tmp/pulls"
+run_check
+expect "a labelled query that fails does not pass" 2 "GitHub query failed"
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures check(s) failed"
