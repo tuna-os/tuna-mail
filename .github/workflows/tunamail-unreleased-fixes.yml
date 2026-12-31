@@ -13,8 +13,10 @@ name: Tuna Mail - Unreleased fixes
 # commit keeps its upstream date, so it can be over the limit on the day it is merged.
 #
 # When this is red, approve the waiting "Tuna Mail - Release" run under Actions, or redo it if it
-# failed (docs/tunamail/MAINTAINING.md, "Releasing"). The check reads commit titles, tags and the
-# list of releases, and releases nothing. A security fix whose title does not say so is not seen.
+# failed (docs/tunamail/MAINTAINING.md, "Releasing"). The check reads commit messages, tags, the
+# list of releases and the labels of merged pull requests and the issues they closed, and releases
+# nothing. A security fix whose title does not say so is seen only when the pull request or an issue
+# it closed has the security label, or the commit message has a line "Security-Fix: yes".
 #
 # tools/tunamail/check-unreleased-fixes.sh picks the release and says which commits count. The
 # script it calls to find the waiting commits lives in tuna-os/gtk-office-suite (tools/release),
@@ -48,6 +50,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read # reads the history, the tags and the published releases
+      pull-requests: read # finds merged pull requests with the security label
+      issues: read # reads the labels of the issues they closed
 
     steps:
       - name: Checkout the repo
@@ -62,7 +66,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: tuna-os/gtk-office-suite
-          ref: b0bff11b87e0166f70fcdc1d56ae620f90258675
+          ref: c5ffc479983b078915b6ac277ca9d60d323642bd
           path: .release-check
           sparse-checkout: tools/release
           persist-credentials: false

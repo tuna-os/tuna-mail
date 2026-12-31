@@ -5,7 +5,8 @@
 #
 # Usage: GH_REPO=<owner/name> tools/tunamail/check-unreleased-fixes.sh <release-check>
 # <release-check> is check_unreleased_security_fixes.py from tuna-os/gtk-office-suite
-# (tools/release). Needs gh with a token that can read the releases, and the full history and tags.
+# (tools/release). Needs gh and GH_TOKEN with a token that can read the releases, pull requests
+# and issues, and the full history and tags.
 set -euo pipefail
 
 release_check=${1:?usage: check-unreleased-fixes.sh <path to check_unreleased_security_fixes.py>}
@@ -23,12 +24,15 @@ echo "Latest published release: $latest"
 # The exact tag, not tunamail-v*: a newer tag may still be waiting for approval.
 #
 # A fix counts when its title starts with fix(security), or starts with fix, deps or build and
-# names an advisory (GHSA-, CVE-).
+# names an advisory (GHSA-, CVE-). Whatever its title, it also counts when its pull request, or an
+# issue that the pull request closed, has the security label, or its message has a line
+# "Security-Fix: yes".
 #
 # The APK is built from the whole tree, so every path counts except the ones a Tuna Mail release
 # never ships: workflows, documentation and the two upstream apps.
 python3 "$release_check" \
     --tag-pattern "$latest" \
+    --github-label security --github-repo "$GH_REPO" \
     --subject '^(fix\(security\)|(fix|deps|build)(\([a-z0-9-]+\))?: .*(GHSA|CVE)-[0-9a-z])' \
     --path . \
     --path ':(exclude).github' --path ':(exclude)docs' --path ':(exclude)*.md' \
